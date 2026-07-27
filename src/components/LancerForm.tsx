@@ -5,6 +5,7 @@ import { useState } from "react";
 
 import { createChiche, type ChicheType } from "@/lib/chiche";
 import { createClient } from "@/lib/supabase/client";
+import { descripteur, ORDRE_TYPES } from "@/lib/types-chiche";
 
 const EMOJIS = ["🫘", "🍻", "🎬", "🏔️", "🍕", "🎉", "☕", "🏃"];
 
@@ -20,8 +21,8 @@ export function LancerForm() {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const versUnePersonne = type === "one_to_one";
-  const complet = title.trim() && (!versUnePersonne || destinataire.trim());
+  const desc = descripteur(type);
+  const complet = title.trim() && (!desc.nominatif || destinataire.trim());
 
   async function onSubmit(event: React.FormEvent) {
     event.preventDefault();
@@ -37,7 +38,7 @@ export function LancerForm() {
         type,
         config: {
           emoji,
-          ...(versUnePersonne ? { destinataire: destinataire.trim() } : {}),
+          ...(desc.nominatif ? { destinataire: destinataire.trim() } : {}),
         },
       });
       router.push(`/r/${slug}?t=${ownerToken}`);
@@ -53,20 +54,18 @@ export function LancerForm() {
       <fieldset className="flex flex-col gap-2">
         <legend className="mb-2 text-sm font-medium">Tu le lances à qui&nbsp;?</legend>
         <div className="flex gap-2">
-          <BoutonType
-            actif={type === "group"}
-            onClick={() => setType("group")}
-            libelle="À un groupe"
-          />
-          <BoutonType
-            actif={versUnePersonne}
-            onClick={() => setType("one_to_one")}
-            libelle="À une personne"
-          />
+          {ORDRE_TYPES.map((candidat) => (
+            <BoutonType
+              key={candidat}
+              actif={type === candidat}
+              onClick={() => setType(candidat)}
+              libelle={descripteur(candidat).libelle}
+            />
+          ))}
         </div>
       </fieldset>
 
-      {versUnePersonne && (
+      {desc.nominatif && (
         <div className="animate-pois-rise flex flex-col gap-2">
           <label htmlFor="destinataire" className="text-sm font-medium">
             Son prénom
@@ -97,11 +96,7 @@ export function LancerForm() {
           onChange={(e) => setTitle(e.target.value.slice(0, MAX_TITLE))}
           rows={3}
           autoFocus
-          placeholder={
-            versUnePersonne
-              ? "Tu viens avec moi vendredi soir ?"
-              : "On se fait un ciné vendredi soir ?"
-          }
+          placeholder={desc.exemple}
           className="w-full resize-none rounded-2xl border border-border bg-surface p-4 text-lg outline-none placeholder:text-muted/60 focus:border-pois-fort"
         />
         <span className="self-end text-xs text-muted">

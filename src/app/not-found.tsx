@@ -5,7 +5,7 @@ import { PoisChiche } from "@/components/PoisChiche";
 export default function NotFound() {
   return (
     <main className="mx-auto flex w-full max-w-md flex-1 flex-col items-center justify-center gap-4 px-5 py-12 text-center">
-      <PoisChiche className="h-16 w-16 text-border" />
+      <PoisChiche visage className="h-20 w-20 text-pois/50" />
       <h1 className="text-xl font-bold">Ce chiche n&apos;existe plus</h1>
       <p className="text-sm text-muted">
         Le lien est peut-être incomplet, ou le chiche a été clos.

@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
 import { Repondre } from "@/components/Repondre";
-import { ANSWER_YES, type PublicChiche } from "@/lib/chiche";
 import { chicheUrl } from "@/lib/site";
+import { descripteur } from "@/lib/types-chiche";
 
 import { loadChiche } from "./data";
 
@@ -15,24 +15,6 @@ import { loadChiche } from "./data";
 export const dynamic = "force-dynamic";
 
 type Props = { params: Promise<{ slug: string }> };
-
-/**
- * Texte de l'aperçu partagé. C'est souvent la seule chose que le destinataire
- * lit avant de décider s'il ouvre — donc le premier facteur de conversion (§4).
- */
-function accroche(chiche: PublicChiche): string {
-  if (chiche.type === "one_to_one") {
-    const destinataire = chiche.config?.destinataire?.trim();
-    return destinataire
-      ? `Un chiche rien que pour ${destinataire}.`
-      : "Un chiche rien que pour toi.";
-  }
-
-  const relevés = chiche.responses.filter((r) => r.answer === ANSWER_YES).length;
-  if (relevés === 0) return "Réponds en un tap. Aucun compte, aucune appli.";
-  if (relevés === 1) return "1 personne a déjà relevé. Et toi ?";
-  return `${relevés} personnes ont déjà relevé. Et toi ?`;
-}
 
 /**
  * Le crawler WhatsApp n'exécute pas JavaScript : ces balises sont tout ce
@@ -47,7 +29,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     return { title: "Chiche introuvable", robots: { index: false } };
   }
 
-  const description = accroche(chiche);
+  // C'est souvent la seule chose que le destinataire lit avant de décider
+  // s'il ouvre — donc le premier facteur de conversion (§4).
+  const description = descripteur(chiche.type).accroche(chiche);
 
   return {
     title: chiche.title,

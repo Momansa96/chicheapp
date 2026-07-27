@@ -6,6 +6,7 @@ import { SuiviRealtime } from "@/components/SuiviRealtime";
 import type { ChicheConfig, ChicheType, OwnerResponse } from "@/lib/chiche";
 import { chicheUrl } from "@/lib/site";
 import { createClient } from "@/lib/supabase/server";
+import { descripteur, destinataireDe, emojiDe } from "@/lib/types-chiche";
 
 export const dynamic = "force-dynamic";
 
@@ -53,13 +54,14 @@ export default async function DetailChiche({ params }: Props) {
     }))
     .sort((a, b) => b.created_at.localeCompare(a.created_at));
 
-  const destinataire = chiche.config?.destinataire?.trim() || undefined;
+  const type = descripteur(chiche.type);
+  const destinataire = destinataireDe(chiche.config);
 
   return (
     <main className="mx-auto flex w-full max-w-md flex-1 flex-col gap-7 px-5 py-8">
       <header className="flex flex-col items-center gap-3 text-center">
         <span className="text-4xl" role="img" aria-hidden="true">
-          {chiche.config?.emoji ?? "🫘"}
+          {emojiDe(chiche.config)}
         </span>
         <h1 className="text-balance text-xl font-bold leading-snug">{chiche.title}</h1>
         {destinataire && (
@@ -70,7 +72,7 @@ export default async function DetailChiche({ params }: Props) {
       <PartagerBouton
         url={chicheUrl(slug)}
         texte={chiche.title}
-        libelle={destinataire ? `Envoyer à ${destinataire}` : "Partager le chiche"}
+        libelle={type.libellePartage(destinataire)}
       />
 
       <SuiviRealtime

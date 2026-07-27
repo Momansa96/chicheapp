@@ -5,7 +5,9 @@ import { useEffect, useMemo, useState } from "react";
 import type { ChicheType, OwnerResponse } from "@/lib/chiche";
 import { createClient } from "@/lib/supabase/client";
 
-import { intituleResultats, ListeReponses, messageVide } from "./ListeReponses";
+import { descripteur } from "@/lib/types-chiche";
+
+import { ListeReponses } from "./ListeReponses";
 
 /** Ligne brute de `responses` telle qu'elle arrive dans le payload Realtime. */
 type ResponseRow = {
@@ -35,6 +37,7 @@ export function SuiviRealtime({
 }) {
   const supabase = useMemo(() => createClient(), []);
   const [responses, setResponses] = useState(initial);
+  const desc = descripteur(type);
 
   useEffect(() => {
     const channel = supabase
@@ -65,9 +68,9 @@ export function SuiviRealtime({
   return (
     <section className="flex flex-col gap-3">
       <h2 className="text-sm font-semibold uppercase tracking-wide text-muted">
-        {intituleResultats(responses, type, destinataire)}
+        {desc.intituleResultats(responses, destinataire)}
       </h2>
-      <ListeReponses responses={responses} vide={messageVide(type, destinataire)} />
+      <ListeReponses responses={responses} vide={desc.messageVide(destinataire)} />
     </section>
   );
 }

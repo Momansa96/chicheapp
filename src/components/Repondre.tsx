@@ -24,6 +24,7 @@ import {
 } from "@/lib/chiche";
 import { listeDeNoms } from "@/lib/format";
 import { publicClient } from "@/lib/supabase/public";
+import { descripteur, destinataireDe, emojiDe } from "@/lib/types-chiche";
 
 import { PoisChiche } from "./PoisChiche";
 
@@ -52,12 +53,12 @@ export function Repondre({
   );
   const [justAnswered, setJustAnswered] = useState(false);
 
-  const destinataire = chiche.config?.destinataire?.trim() || "";
-  const versUnePersonne = chiche.type === "one_to_one";
+  const type = descripteur(chiche.type);
+  const destinataire = destinataireDe(chiche.config);
 
-  // Sur un chiche 1-to-1, on sait déjà à qui on parle : le champ est prérempli
-  // et la réponse tient littéralement en un tap (§3).
-  const [name, setName] = useState(versUnePersonne ? destinataire : "");
+  // Sur un chiche nominatif, on sait déjà à qui on parle : le champ est
+  // prérempli et la réponse tient littéralement en un tap (§3).
+  const [name, setName] = useState(type.nominatif ? (destinataire ?? "") : "");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -71,15 +72,13 @@ export function Repondre({
   }, [supabase, slug]);
 
   useEffect(() => {
-    // Un chiche 1-to-1 n'attend qu'une réponse : rien à rafraîchir, personne
-    // d'autre ne va répondre pendant qu'on lit.
-    if (versUnePersonne) return;
+    if (!type.polling) return;
 
     const id = setInterval(() => {
       if (document.visibilityState === "visible") void refresh();
     }, POLL_MS);
     return () => clearInterval(id);
-  }, [refresh, versUnePersonne]);
+  }, [refresh, type.polling]);
 
   async function repondre(answer: string) {
     const trimmed = name.trim();
@@ -104,7 +103,7 @@ export function Repondre({
   }
 
   const chauds = chiche.responses.filter((r) => r.answer === ANSWER_YES);
-  const emoji = typeof chiche.config?.emoji === "string" ? chiche.config.emoji : "🫘";
+  const emoji = emojiDe(chiche.config);
   const clos = chiche.status === "closed";
 
   return (
@@ -113,8 +112,8 @@ export function Repondre({
         <span className="text-5xl" role="img" aria-hidden="true">
           {emoji}
         </span>
-        {versUnePersonne && destinataire && (
-          <p className="text-sm font-medium text-pois-fort">
+        {type.nominatif && destinataire && (
+          <p className="animate-pois-rise text-sm font-medium text-pois-fort">
             Salut {destinataire}, c&apos;est pour toi.
           </p>
         )}
@@ -123,10 +122,7 @@ export function Repondre({
         </h1>
       </header>
 
-      {/* La preuve sociale n'a de sens qu'en groupe : sur un 1-to-1, il n'y a
-          personne d'autre à citer, et afficher une liste vide dévaloriserait
-          la demande (§7). */}
-      {!versUnePersonne && chauds.length > 0 && (
+      {type.preuveSociale && chauds.length > 0 && (
         <p className="rounded-2xl bg-surface px-4 py-3 text-center text-sm text-muted">
           <strong className="font-semibold text-foreground">
             {listeDeNoms(chauds.map((r) => r.name))}
@@ -191,7 +187,13 @@ function Confirmation({ answer, anime }: { answer: string; anime: boolean }) {
   const accepte = answer === ANSWER_YES;
 
   return (
-    <div className="flex flex-col items-center gap-5 text-center">
+    // La confirmation remplace le formulaire sans changer de page : sans
+    // annonce vocale, un lecteur d'écran ne signale rien du tout.
+    <div
+      role="status"
+      aria-live="polite"
+      className="flex flex-col items-center gap-5 text-center"
+    >
       <PoisChiche
         className={`h-20 w-20 ${accepte ? "text-pois" : "text-border"} ${
           anime ? "animate-pois-pop" : ""

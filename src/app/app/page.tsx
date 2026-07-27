@@ -117,7 +117,7 @@ export default async function MesChiches() {
 function AucunChiche() {
   return (
     <div className="flex flex-col items-center gap-4 rounded-2xl bg-surface px-4 py-12 text-center">
-      <PoisChiche className="h-14 w-14 text-border" />
+      <PoisChiche visage className="h-16 w-16 text-pois/50" />
       <p className="text-sm text-muted">Tu n&apos;as pas encore lancé de chiche.</p>
       <Link
         href="/"
@@ -137,7 +137,7 @@ function AucunChiche() {
 function AucuneSession() {
   return (
     <main className="mx-auto flex w-full max-w-md flex-1 flex-col items-center justify-center gap-4 px-5 py-12 text-center">
-      <PoisChiche className="h-16 w-16 text-border" />
+      <PoisChiche visage className="h-20 w-20 text-pois/50" />
       <h1 className="text-xl font-bold">Rien à afficher ici</h1>
       <p className="text-sm text-muted">
         Lance un chiche, ou connecte-toi pour retrouver ceux que tu as déjà lancés.
