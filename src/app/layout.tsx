@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
+import { siteUrl } from "@/lib/site";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -13,6 +14,9 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
+  // Sans metadataBase, Next émet des URLs OG relatives — que le crawler
+  // WhatsApp ignore, ce qui vide l'aperçu du lien partagé (§4).
+  metadataBase: new URL(siteUrl()),
   title: "Chiche",
   description: "Lance un chiche, partage le lien, vois qui relève.",
 };

@@ -1,18 +1,17 @@
-/**
- * Placeholder d'Étape 0. La vraie landing (« Lance un chiche ») et la boucle
- * verticale complète arrivent à l'Étape 1 — voir chiche-plan.md §10.
- */
+import { LancerForm } from "@/components/LancerForm";
+import { PoisChiche } from "@/components/PoisChiche";
+
 export default function Home() {
   return (
-    <main className="flex flex-1 flex-col items-center justify-center gap-3 p-8 text-center">
-      <span className="text-5xl" role="img" aria-label="Pois chiche">
-        🫘
-      </span>
-      <h1 className="text-2xl font-semibold">Chiche</h1>
-      <p className="max-w-sm text-sm text-black/60 dark:text-white/60">
-        Fondations en place. La boucle « lancer un chiche → partager → relever »
-        arrive à l&apos;Étape&nbsp;1.
-      </p>
+    <main className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center gap-8 px-5 py-12">
+      <header className="flex flex-col items-center gap-3 text-center">
+        <PoisChiche className="h-16 w-16 text-pois" />
+        <h1 className="text-3xl font-bold tracking-tight">Chiche</h1>
+        <p className="text-balance text-muted">
+          Lance un chiche, partage le lien, vois qui relève.
+        </p>
+      </header>
+      <LancerForm />
     </main>
   );
 }

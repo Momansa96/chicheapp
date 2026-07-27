@@ -4,7 +4,20 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## État du dépôt
 
-**Étape 0 (Fondations) en place, Étape 1 pas commencée.** Next.js 16 (App Router, Turbopack) + TypeScript + Tailwind 4, clients Supabase câblés, migrations SQL écrites. Il n'y a pas encore de vraie UI : `src/app/page.tsx` est un placeholder, et `/c/[slug]` n'existe pas.
+**Étapes 0 et 1 codées ; Étape 1 non validée** — son critère de sortie exige un test sur une vraie conversation WhatsApp, qui n'a pas été fait. Next.js 16 (App Router, Turbopack) + TypeScript + Tailwind 4.
+
+Routes existantes :
+
+| Route | Rôle |
+|---|---|
+| `/` | landing + création d'un chiche (session anonyme silencieuse) |
+| `/c/[slug]` | page publique du répondant — SSR, OG, `anon` strict |
+| `/c/[slug]/opengraph-image` | image OG dynamique (`next/og`) |
+| `/r/[slug]?t=<owner_token>` | résultats de l'initiateur, hors session |
+
+`/r/*` est délibérément hors de `/app` : c'est le seul écran accessible sans session, et il ne doit jamais tomber sous le scope du service worker de l'Étape 3 — des résultats servis depuis le cache seraient périmés par construction.
+
+Pas encore construit : le shell `/app` (Étape 3), le dashboard et Realtime (Étape 2), le service worker, les notifications.
 
 **`chiche-plan.md` fait autorité** sur l'architecture, le schéma SQL, les règles de sécurité et l'ordre d'implémentation. À lire avant toute décision structurante ; à mettre à jour quand une décision change (notamment §11 « Décisions restantes »).
 
@@ -29,6 +42,8 @@ Les migrations sont dans `supabase/migrations/`, numérotées et à appliquer da
 `npm run verify:etape-0` (script `scripts/verify-etape-0.mjs`) exécute le critère de sortie de l'Étape 0 contre le projet Supabase de `.env.local` : les deux RPC répondent depuis un client `anon`, et `select * from challenges` en anonyme renvoie zéro ligne. **Le relancer après toute modification de RLS ou des fonctions `security definer`** — c'est le filet qui détecte une fuite de données avant qu'elle parte en production.
 
 Prérequis côté Supabase : activer « Anonymous sign-ins » (Authentication > Sign In / Providers), sans quoi `signInAnonymously()` échoue et aucun chiche ne peut être créé.
+
+Il y a **trois** portes `security definer`, pas deux : `get_challenge_by_slug` et `submit_response` (§7) pour le répondant, plus `get_results_by_token` (migration 0004) pour l'écran de résultats hors session. Cette troisième n'est pas dans le plan — elle découle du §8 étape 5, que les policies RLS ne peuvent pas servir puisqu'elles exigent un `auth.uid()` justement absent dans ce cas.
 
 ## Ce qu'est le produit
 

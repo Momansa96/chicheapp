@@ -17,11 +17,29 @@ export type ChicheResponse = {
 export type PublicChiche = {
   title: string;
   type: ChicheType;
-  config: Record<string, unknown>;
+  config: ChicheConfig;
   status: ChicheStatus;
   created_at: string;
   responses: ChicheResponse[];
 };
+
+/** Réponse vue par l'initiateur : porte en plus la date d'arrivée. */
+export type OwnerResponse = ChicheResponse & { created_at: string };
+
+/** Vue de l'initiateur, ouverte par `owner_token`. Ajoute le slug et les dates. */
+export type OwnerChiche = Omit<PublicChiche, "responses"> & {
+  slug: string;
+  responses: OwnerResponse[];
+};
+
+/** Options d'un chiche. Reste volontairement mince à l'Étape 1. */
+export type ChicheConfig = {
+  emoji?: string;
+};
+
+/** Les deux seules réponses possibles — voir le vocabulaire figé (§2). */
+export const ANSWER_YES = "chiche";
+export const ANSWER_LATER = "une_autre_fois";
 
 /**
  * Le slug est une frontière de sécurité, pas un identifiant cosmétique (§5) :
@@ -53,6 +71,58 @@ export async function ensureSession(supabase: SupabaseClient) {
   const { data, error } = await supabase.auth.signInAnonymously();
   if (error) throw error;
   return data.user;
+}
+
+/**
+ * Crée un chiche depuis le navigateur de l'initiateur.
+ *
+ * Passe par l'insert direct (policy « owner inserts own challenges ») et non
+ * par une RPC : l'initiateur est authentifié, RLS suffit et contrôle déjà que
+ * `owner_id = auth.uid()`.
+ *
+ * Retourne le slug et le token, tous deux nécessaires à l'écran de résultats.
+ */
+export async function createChiche(
+  supabase: SupabaseClient,
+  input: { title: string; type?: ChicheType; config?: ChicheConfig },
+): Promise<{ slug: string; ownerToken: string }> {
+  const user = await ensureSession(supabase);
+  if (!user) throw new Error("Session introuvable");
+
+  // `slug` est unique en base : en cas de collision nanoid (très improbable
+  // à 64 bits) on retente plutôt que de renvoyer une erreur à l'utilisateur.
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const slug = newSlug();
+    const ownerToken = newOwnerToken();
+
+    const { error } = await supabase.from("challenges").insert({
+      owner_id: user.id,
+      owner_token: ownerToken,
+      slug,
+      type: input.type ?? "group",
+      title: input.title.trim(),
+      config: input.config ?? {},
+    });
+
+    if (!error) return { slug, ownerToken };
+    if (error.code !== "23505") throw error; // 23505 = unique_violation
+  }
+
+  throw new Error("Impossible de générer un slug unique");
+}
+
+/** Résultats pour l'initiateur hors session — voir migration 0004. */
+export async function getResultsByToken(
+  supabase: SupabaseClient,
+  slug: string,
+  token: string,
+): Promise<OwnerChiche | null> {
+  const { data, error } = await supabase.rpc("get_results_by_token", {
+    p_slug: slug,
+    p_token: token,
+  });
+  if (error) throw error;
+  return (data as OwnerChiche | null) ?? null;
 }
 
 /** Lecture publique par slug — le seul chemin de lecture pour `anon`. */

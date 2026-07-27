@@ -1,26 +1,84 @@
 @import "tailwindcss";
 
+/* Identité : le pois chiche — rond, beige, sympathique (chiche-plan.md §2). */
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --background: #fdf8ef;
+  --foreground: #2b2118;
+  --surface: #ffffff;
+  --pois: #d9b382;
+  --pois-fort: #8a6a3b;
+  --muted: #7a6a58;
+  --border: #e7dbc6;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #16120c;
+    --foreground: #f2e9da;
+    --surface: #211a12;
+    --pois: #d9b382;
+    --pois-fort: #e8c795;
+    --muted: #a5947e;
+    --border: #33291d;
+  }
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
+  --color-surface: var(--surface);
+  --color-pois: var(--pois);
+  --color-pois-fort: var(--pois-fort);
+  --color-muted: var(--muted);
+  --color-border: var(--border);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-geist-sans), system-ui, sans-serif;
+}
+
+/* Confirmation après « Chiche ! » — §10 étape 1. */
+@keyframes pois-pop {
+  0% {
+    transform: scale(0.4) rotate(-12deg);
+    opacity: 0;
+  }
+  60% {
+    transform: scale(1.15) rotate(4deg);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1) rotate(0deg);
+    opacity: 1;
+  }
+}
+
+@keyframes pois-rise {
+  from {
+    transform: translateY(10px);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+.animate-pois-pop {
+  animation: pois-pop 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+
+.animate-pois-rise {
+  animation: pois-rise 0.4s ease-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-pois-pop,
+  .animate-pois-rise {
+    animation: none;
+  }
 }

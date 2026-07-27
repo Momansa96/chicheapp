@@ -1,0 +1,199 @@
+"use client";
+
+import Link from "next/link";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  useSyncExternalStore,
+} from "react";
+
+import {
+  readAnswered,
+  readAnsweredOnServer,
+  subscribeAnswered,
+  writeAnswered,
+} from "@/lib/answered";
+import {
+  ANSWER_LATER,
+  ANSWER_YES,
+  getChicheBySlug,
+  submitResponse,
+  type PublicChiche,
+} from "@/lib/chiche";
+import { listeDeNoms } from "@/lib/format";
+import { publicClient } from "@/lib/supabase/public";
+
+import { PoisChiche } from "./PoisChiche";
+
+/**
+ * `anon` n'a aucune policy RLS, donc aucun abonnement Realtime possible (§7).
+ * Le compteur vit par refetch après soumission + ce polling léger.
+ */
+const POLL_MS = 5000;
+
+/** Doit rester aligné sur la contrainte de `submit_response` (§7). */
+const MAX_NAME = 40;
+
+export function Repondre({
+  slug,
+  initial,
+}: {
+  slug: string;
+  initial: PublicChiche;
+}) {
+  const supabase = useMemo(() => publicClient(), []);
+  const [chiche, setChiche] = useState(initial);
+  const answered = useSyncExternalStore(
+    subscribeAnswered,
+    () => readAnswered(slug),
+    readAnsweredOnServer,
+  );
+  const [justAnswered, setJustAnswered] = useState(false);
+  const [name, setName] = useState("");
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const refresh = useCallback(async () => {
+    try {
+      const fresh = await getChicheBySlug(supabase, slug);
+      if (fresh) setChiche(fresh);
+    } catch {
+      // Le polling est du confort : une passe ratée n'a pas à alerter.
+    }
+  }, [supabase, slug]);
+
+  useEffect(() => {
+    const id = setInterval(() => {
+      if (document.visibilityState === "visible") void refresh();
+    }, POLL_MS);
+    return () => clearInterval(id);
+  }, [refresh]);
+
+  async function repondre(answer: string) {
+    const trimmed = name.trim();
+    if (!trimmed) {
+      setError("Ton prénom, juste pour qu'on sache qui relève.");
+      return;
+    }
+
+    setPending(true);
+    setError(null);
+    try {
+      await submitResponse(supabase, slug, trimmed, answer);
+      writeAnswered(slug, answer);
+      setJustAnswered(true);
+      await refresh();
+    } catch (cause) {
+      console.error(cause);
+      setError("Ça n'est pas passé. Réessaie dans un instant.");
+    } finally {
+      setPending(false);
+    }
+  }
+
+  const chauds = chiche.responses.filter((r) => r.answer === ANSWER_YES);
+  const emoji = typeof chiche.config?.emoji === "string" ? chiche.config.emoji : "🫘";
+  const clos = chiche.status === "closed";
+
+  return (
+    <main className="mx-auto flex w-full max-w-md flex-1 flex-col gap-8 px-5 py-10">
+      <header className="flex flex-col items-center gap-4 text-center">
+        <span className="text-5xl" role="img" aria-hidden="true">
+          {emoji}
+        </span>
+        <h1 className="text-balance text-2xl font-bold leading-snug">
+          {chiche.title}
+        </h1>
+      </header>
+
+      {chauds.length > 0 && (
+        <p className="rounded-2xl bg-surface px-4 py-3 text-center text-sm text-muted">
+          <strong className="font-semibold text-foreground">
+            {listeDeNoms(chauds.map((r) => r.name))}
+          </strong>{" "}
+          {chauds.length > 1 ? "sont chauds" : "est chaud"}
+        </p>
+      )}
+
+      {clos ? (
+        <p className="text-center text-muted">Ce chiche est clos.</p>
+      ) : answered ? (
+        <Confirmation answer={answered} anime={justAnswered} />
+      ) : (
+        <div className="flex flex-col gap-4">
+          <label htmlFor="name" className="sr-only">
+            Ton prénom
+          </label>
+          <input
+            id="name"
+            value={name}
+            onChange={(e) => setName(e.target.value.slice(0, MAX_NAME))}
+            placeholder="Ton prénom"
+            autoComplete="given-name"
+            enterKeyHint="done"
+            className="w-full rounded-2xl border border-border bg-surface px-4 py-4 text-center text-lg outline-none placeholder:text-muted/60 focus:border-pois-fort"
+          />
+
+          {error && (
+            <p role="alert" className="text-center text-sm text-red-700 dark:text-red-400">
+              {error}
+            </p>
+          )}
+
+          <button
+            type="button"
+            disabled={pending}
+            onClick={() => repondre(ANSWER_YES)}
+            className="rounded-full bg-pois-fort px-6 py-5 text-xl font-bold text-background transition active:scale-[0.98] disabled:opacity-40"
+          >
+            Chiche&nbsp;!
+          </button>
+          <button
+            type="button"
+            disabled={pending}
+            onClick={() => repondre(ANSWER_LATER)}
+            className="rounded-full px-6 py-3 text-muted underline-offset-4 transition hover:underline disabled:opacity-40"
+          >
+            Une autre fois
+          </button>
+        </div>
+      )}
+    </main>
+  );
+}
+
+/**
+ * Écran de confirmation. Porte le CTA « Lance ton propre chiche » : c'est la
+ * boucle de croissance du produit (§8), peu coûteuse parce que la création ne
+ * demande pas de compte.
+ */
+function Confirmation({ answer, anime }: { answer: string; anime: boolean }) {
+  const accepte = answer === ANSWER_YES;
+
+  return (
+    <div className="flex flex-col items-center gap-5 text-center">
+      <PoisChiche
+        className={`h-20 w-20 ${accepte ? "text-pois" : "text-border"} ${
+          anime ? "animate-pois-pop" : ""
+        }`}
+      />
+      <p className={`text-xl font-semibold ${anime ? "animate-pois-rise" : ""}`}>
+        {accepte ? "Chiche ! C'est noté." : "Une autre fois, alors."}
+      </p>
+      <p className="text-sm text-muted">
+        {accepte
+          ? "On prévient celui qui a lancé le chiche."
+          : "Pas de souci — la porte reste ouverte."}
+      </p>
+
+      <Link
+        href="/"
+        className="mt-4 rounded-full border border-pois-fort px-6 py-3 font-semibold text-pois-fort transition hover:bg-pois-fort hover:text-background"
+      >
+        Lance ton propre chiche
+      </Link>
+    </div>
+  );
+}
