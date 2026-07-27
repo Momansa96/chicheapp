@@ -4,20 +4,27 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## État du dépôt
 
-**Étapes 0 et 1 codées ; Étape 1 non validée** — son critère de sortie exige un test sur une vraie conversation WhatsApp, qui n'a pas été fait. Next.js 16 (App Router, Turbopack) + TypeScript + Tailwind 4.
+**Étapes 0, 1, 2, 3 et 5 codées ; aucune n'est validée** — les critères de sortie du plan exigent des tests que seul un humain peut faire : un lien collé dans une vraie conversation WhatsApp (Étape 1), le service worker sur un vrai téléphone (Étape 3). Next.js 16 (App Router, Turbopack) + TypeScript + Tailwind 4.
 
 Routes existantes :
 
 | Route | Rôle |
 |---|---|
-| `/` | landing + création d'un chiche (session anonyme silencieuse) |
+| `/` | landing + création (session anonyme silencieuse) |
 | `/c/[slug]` | page publique du répondant — SSR, OG, `anon` strict |
 | `/c/[slug]/opengraph-image` | image OG dynamique (`next/og`) |
 | `/r/[slug]?t=<owner_token>` | résultats de l'initiateur, hors session |
+| `/app` | dashboard « Mes chiches » + offre d'installation |
+| `/app/compte` | conversion / connexion par OTP 6 chiffres |
+| `/app/c/[slug]` | détail d'un chiche, résultats en Realtime |
 
-`/r/*` est délibérément hors de `/app` : c'est le seul écran accessible sans session, et il ne doit jamais tomber sous le scope du service worker de l'Étape 3 — des résultats servis depuis le cache seraient périmés par construction.
+`/r/*` est délibérément hors de `/app` : c'est le seul écran accessible sans session, et il ne doit jamais tomber sous le scope du service worker — des résultats servis depuis le cache seraient périmés par construction.
 
-Pas encore construit : le shell `/app` (Étape 3), le dashboard et Realtime (Étape 2), le service worker, les notifications.
+Reste à faire : Étape 4 (notifications push) et Étape 6 (polish). L'Étape 4 est bloquée par la décision §11.2 du plan (repli notification pour les non-installés).
+
+## Déploiement
+
+Variables sur Vercel : `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`. `NEXT_PUBLIC_SITE_URL` est facultative — `siteUrl()` retombe sur l'URL du déploiement courant en preview et sur le domaine de production en production. Ne pas figer `NEXT_PUBLIC_SITE_URL` sur le domaine de prod dans l'environnement Preview : les liens partagés depuis un preview pointeraient alors vers une prod qui n'a pas le chiche.
 
 **`chiche-plan.md` fait autorité** sur l'architecture, le schéma SQL, les règles de sécurité et l'ordre d'implémentation. À lire avant toute décision structurante ; à mettre à jour quand une décision change (notamment §11 « Décisions restantes »).
 
@@ -29,6 +36,7 @@ npm run build            # build de production
 npm run lint             # eslint
 npm run typecheck        # tsc --noEmit
 npm run verify:etape-0   # vérifie le critère de sortie de l'Étape 0 (voir plus bas)
+npm run icons            # régénère le jeu d'icônes PWA depuis le tracé de la mascotte
 ```
 
 Il n'y a pas encore de framework de test — en ajouter un quand l'Étape 1 introduit de la logique testable.
@@ -82,7 +90,11 @@ Le schéma SQL complet, les policies et le corps des fonctions sont dans `chiche
 
 Utiliser `client.ts`/`server.ts` sur `/c/[slug]` ferait diverger le rendu SSR selon le visiteur — donc selon ce que voit le crawler WhatsApp. Sur cette route, `public.ts` et les deux RPC uniquement.
 
-`src/proxy.ts` (convention Next 16, ex-`middleware.ts`) rafraîchit la session ; son `matcher` est limité à `/app/:path*` et doit le rester.
+`src/proxy.ts` (convention Next 16, ex-`middleware.ts`) rafraîchit la session ; son `matcher` est limité à `/app` et `/app/:path*`, et doit le rester.
+
+**Le service worker et le manifest ne vivent que sous `/app`.** Le worker est servi depuis `/sw.js` mais enregistré avec `scope: "/app"` — restreindre le scope sous le répertoire du script est autorisé, l'élargir aurait exigé un en-tête `Service-Worker-Allowed`. Le manifest est déclaré dans `src/app/app/layout.tsx` et non dans le layout racine, parce qu'un manifest ne s'applique qu'aux documents situés sous son `scope`.
+
+Conséquence contre-intuitive à connaître avant de toucher à l'écran d'installation : `beforeinstallprompt` ne se déclenche que sur une page dans le scope du manifest, donc jamais sur `/r/[slug]`. C'est pourquoi l'offre d'installation vit dans `/app` alors que le §8 étape 6 la situe sur l'écran post-partage. Sur iOS, l'y mettre serait pire encore : « Sur l'écran d'accueil » épinglerait une URL contenant le `owner_token`.
 
 ## Vocabulaire — à respecter dans l'UI *et* dans le code
 

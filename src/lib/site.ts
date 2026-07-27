@@ -6,7 +6,15 @@ export function siteUrl(): string {
   const explicit = process.env.NEXT_PUBLIC_SITE_URL;
   if (explicit) return explicit.replace(/\/$/, "");
 
-  const vercel = process.env.VERCEL_PROJECT_PRODUCTION_URL ?? process.env.VERCEL_URL;
+  // En production, le domaine stable. Ailleurs — preview, branche — l'URL du
+  // déploiement courant : sur un preview, pointer vers la production
+  // produirait des liens partagés qui n'existent pas encore, alors que c'est
+  // précisément là qu'on teste l'aperçu WhatsApp.
+  const vercel =
+    process.env.VERCEL_ENV === "production"
+      ? (process.env.VERCEL_PROJECT_PRODUCTION_URL ?? process.env.VERCEL_URL)
+      : (process.env.VERCEL_URL ?? process.env.VERCEL_PROJECT_PRODUCTION_URL);
+
   if (vercel) return `https://${vercel}`;
 
   return "http://localhost:3000";
