@@ -36,6 +36,9 @@ export async function proxy(request: NextRequest) {
   return response;
 }
 
+// `/app` est listé explicitement en plus de `/app/:path*` : le dashboard est à
+// la racine du shell, et c'est aussi le `start_url` de la PWA (§9). Ne jamais
+// élargir ce matcher à `/c/*` — la page publique doit rester sans session.
 export const config = {
-  matcher: ["/app/:path*"],
+  matcher: ["/app", "/app/:path*"],
 };
