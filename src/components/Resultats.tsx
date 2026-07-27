@@ -70,15 +70,18 @@ export function Resultats({
         <ListeReponses responses={chiche.responses} />
       </section>
 
+      {/* §8 étape 6 place l'offre d'installation juste après le partage, mais
+          elle ne peut pas vivre sur cet écran : le manifest a pour scope
+          `/app`, donc Chrome ne déclenche `beforeinstallprompt` que là-bas, et
+          « Sur l'écran d'accueil » depuis ici épinglerait une URL contenant le
+          owner_token. On amène donc l'utilisateur dans le shell, où l'offre
+          l'attend. */}
       <Link
         href="/app"
-        className="text-center text-sm text-muted underline-offset-4 hover:underline"
+        className="rounded-full border border-pois-fort px-6 py-3 text-center font-semibold text-pois-fort transition hover:bg-pois-fort hover:text-background"
       >
-        Retrouver tous mes chiches
+        Être prévenu quand quelqu&apos;un relève
       </Link>
-
-      {/* Étape 3 : c'est ici, après le partage, que se propose l'installation
-          de la PWA puis les notifications — jamais avant (§8, étape 6). */}
     </main>
   );
 }

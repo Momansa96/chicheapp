@@ -16,6 +16,12 @@ export function DeconnexionBouton() {
       onClick={async () => {
         setPending(true);
         await createClient().auth.signOut();
+
+        // Le cache du shell contient des pages de dashboard — donc des chiches
+        // et des prénoms. Elles n'ont rien à y faire une fois l'utilisateur
+        // parti, a fortiori sur un appareil partagé.
+        navigator.serviceWorker?.controller?.postMessage({ type: "purge" });
+
         router.replace("/app");
         router.refresh();
       }}

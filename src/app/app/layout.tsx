@@ -1,15 +1,36 @@
+import type { Metadata, Viewport } from "next";
 import Link from "next/link";
 
+import { EnregistrerSW } from "@/components/EnregistrerSW";
 import { PoisChiche } from "@/components/PoisChiche";
 
 /**
- * Shell de l'initiateur. C'est cette surface qui sera installée sur l'écran
- * d'accueil à l'Étape 3 (`start_url: "/app"`, `scope: "/app"`) — et la seule
- * que le service worker aura le droit d'intercepter (§4, §9).
+ * Le manifest et le service worker sont déclarés ICI, dans le layout du shell,
+ * et non dans le layout racine.
+ *
+ * Ce n'est pas un détail d'organisation : le `scope` du manifest vaut `/app`,
+ * or un manifest ne s'applique qu'aux documents situés sous son scope. Le lier
+ * depuis la landing ou depuis `/c/[slug]` produirait un manifest inerte — et
+ * inviterait le répondant à installer une app dont il n'a aucun besoin, alors
+ * que son coût de participation doit rester proche de zéro (§3).
  */
+export const metadata: Metadata = {
+  manifest: "/manifest.webmanifest",
+  appleWebApp: {
+    capable: true,
+    title: "Chiche",
+    statusBarStyle: "default",
+  },
+};
+
+export const viewport: Viewport = {
+  themeColor: "#fdf8ef",
+};
+
 export default function AppLayout({ children }: { children: React.ReactNode }) {
   return (
     <div className="flex flex-1 flex-col">
+      <EnregistrerSW />
       <header className="border-b border-border">
         <div className="mx-auto flex w-full max-w-md items-center justify-between px-5 py-4">
           <Link href="/app" className="flex items-center gap-2 font-bold">
