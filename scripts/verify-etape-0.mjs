@@ -1,0 +1,156 @@
+#!/usr/bin/env node
+/**
+ * Critère de sortie de l'Étape 0 (chiche-plan.md §10) :
+ *
+ *   « get_challenge_by_slug et submit_response fonctionnent depuis un client
+ *     anon, et un select * from challenges en anonyme renvoie zéro ligne. »
+ *
+ * Ce script vérifie exactement ça sur le projet Supabase configuré dans
+ * .env.local. Il crée un chiche de test via une session anonyme, puis attaque
+ * la base avec un client `anon` vierge.
+ *
+ * Usage : npm run verify:etape-0
+ */
+import { createClient } from "@supabase/supabase-js";
+
+for (const f of [".env.local", ".env"]) {
+  try {
+    process.loadEnvFile(f);
+    break;
+  } catch {
+    // fichier absent, on essaie le suivant
+  }
+}
+
+const URL = process.env.NEXT_PUBLIC_SUPABASE_URL;
+const ANON = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+const SERVICE = process.env.SUPABASE_SERVICE_ROLE_KEY;
+
+if (!URL || !ANON) {
+  console.error(
+    "✗ NEXT_PUBLIC_SUPABASE_URL / NEXT_PUBLIC_SUPABASE_ANON_KEY manquantes.\n" +
+      "  Copie .env.example vers .env.local et renseigne-les.",
+  );
+  process.exit(1);
+}
+
+const results = [];
+const check = (ok, label, detail = "") => {
+  results.push({ ok, label, detail });
+  console.log(`${ok ? "✓" : "✗"} ${label}${detail ? `\n    ${detail}` : ""}`);
+};
+
+const slug = `test-${Math.floor(process.hrtime.bigint() % 100000000n)}`;
+const noSession = {
+  auth: {
+    persistSession: false,
+    autoRefreshToken: false,
+    detectSessionInUrl: false,
+  },
+};
+
+// --- Mise en place : un chiche appartenant à une session anonyme ------------
+const owner = createClient(URL, ANON, noSession);
+
+const { data: signIn, error: signInErr } = await owner.auth.signInAnonymously();
+if (signInErr) {
+  console.error(
+    `✗ signInAnonymously a échoué : ${signInErr.message}\n` +
+      "  Active « Anonymous sign-ins » dans Supabase > Authentication > Sign In / Providers.",
+  );
+  process.exit(1);
+}
+check(true, "signInAnonymously crée une session (owner_id non nul)");
+
+const { error: insertErr } = await owner.from("challenges").insert({
+  owner_id: signIn.user.id,
+  owner_token: `tok-${slug}`,
+  slug,
+  type: "group",
+  title: "Chiche de vérification",
+});
+if (insertErr) {
+  console.error(`✗ Insertion du chiche de test impossible : ${insertErr.message}`);
+  process.exit(1);
+}
+check(true, "L'initiateur authentifié peut insérer son propre chiche");
+
+// --- Le cœur du critère : ce que voit un `anon` vierge ----------------------
+const anon = createClient(URL, ANON, noSession);
+
+const { data: leak, error: leakErr } = await anon.from("challenges").select("*");
+check(
+  !leakErr && Array.isArray(leak) && leak.length === 0,
+  "select * from challenges en anonyme renvoie zéro ligne",
+  leakErr
+    ? `erreur (acceptable, mais 0 ligne est le comportement attendu) : ${leakErr.message}`
+    : `${leak?.length ?? "?"} ligne(s) renvoyée(s)`,
+);
+
+const { data: leakR, error: leakRErr } = await anon.from("responses").select("*");
+check(
+  !leakRErr && Array.isArray(leakR) && leakR.length === 0,
+  "select * from responses en anonyme renvoie zéro ligne",
+  leakRErr ? `erreur : ${leakRErr.message}` : `${leakR?.length ?? "?"} ligne(s)`,
+);
+
+const { data: read, error: readErr } = await anon.rpc("get_challenge_by_slug", {
+  p_slug: slug,
+});
+check(
+  !readErr && read?.title === "Chiche de vérification",
+  "get_challenge_by_slug fonctionne depuis un client anon",
+  readErr?.message ?? "",
+);
+check(
+  !readErr && read !== null && !("owner_id" in read) && !("owner_token" in read),
+  "get_challenge_by_slug n'expose ni owner_id ni owner_token",
+);
+
+const { error: writeErr } = await anon.rpc("submit_response", {
+  p_slug: slug,
+  p_display_name: "Sofia",
+  p_answer: "chiche",
+});
+check(!writeErr, "submit_response fonctionne depuis un client anon", writeErr?.message ?? "");
+
+const { data: reread } = await anon.rpc("get_challenge_by_slug", { p_slug: slug });
+check(
+  reread?.responses?.length === 1 && reread.responses[0].name === "Sofia",
+  "La réponse est relue par get_challenge_by_slug (preuve sociale)",
+  `responses = ${JSON.stringify(reread?.responses ?? null)}`,
+);
+
+// --- Garde-fous de submit_response -----------------------------------------
+const { error: badName } = await anon.rpc("submit_response", {
+  p_slug: slug,
+  p_display_name: "   ",
+  p_answer: "chiche",
+});
+check(!!badName, "submit_response rejette un prénom vide", badName?.message ?? "aucune erreur levée");
+
+const { error: badSlug } = await anon.rpc("submit_response", {
+  p_slug: "slug-inexistant",
+  p_display_name: "Paul",
+  p_answer: "chiche",
+});
+check(!!badSlug, "submit_response rejette un slug inconnu", badSlug?.message ?? "aucune erreur levée");
+
+// --- Nettoyage --------------------------------------------------------------
+if (SERVICE) {
+  const admin = createClient(URL, SERVICE, noSession);
+  const { error } = await admin.from("challenges").delete().eq("slug", slug);
+  console.log(error ? `\n! Nettoyage échoué : ${error.message}` : `\n· Chiche de test supprimé (${slug})`);
+} else {
+  console.log(
+    `\n· Chiche de test conservé (slug ${slug}) — renseigne SUPABASE_SERVICE_ROLE_KEY pour le nettoyage automatique.`,
+  );
+}
+
+const failed = results.filter((r) => !r.ok);
+console.log(
+  failed.length
+    ? `\n✗ Étape 0 non validée — ${failed.length}/${results.length} vérification(s) en échec.`
+    : `\n✓ Étape 0 validée — ${results.length}/${results.length} vérifications passées.`,
+);
+process.exit(failed.length ? 1 : 0);
