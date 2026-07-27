@@ -3,23 +3,29 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
-import { createChiche } from "@/lib/chiche";
+import { createChiche, type ChicheType } from "@/lib/chiche";
 import { createClient } from "@/lib/supabase/client";
 
 const EMOJIS = ["🫘", "🍻", "🎬", "🏔️", "🍕", "🎉", "☕", "🏃"];
 
 const MAX_TITLE = 140;
+const MAX_DESTINATAIRE = 40;
 
 export function LancerForm() {
   const router = useRouter();
   const [title, setTitle] = useState("");
+  const [type, setType] = useState<ChicheType>("group");
+  const [destinataire, setDestinataire] = useState("");
   const [emoji, setEmoji] = useState(EMOJIS[0]);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const versUnePersonne = type === "one_to_one";
+  const complet = title.trim() && (!versUnePersonne || destinataire.trim());
+
   async function onSubmit(event: React.FormEvent) {
     event.preventDefault();
-    if (!title.trim() || pending) return;
+    if (!complet || pending) return;
 
     setPending(true);
     setError(null);
@@ -28,8 +34,11 @@ export function LancerForm() {
       // demandé avant d'avoir livré la valeur (§8).
       const { slug, ownerToken } = await createChiche(createClient(), {
         title,
-        type: "group",
-        config: { emoji },
+        type,
+        config: {
+          emoji,
+          ...(versUnePersonne ? { destinataire: destinataire.trim() } : {}),
+        },
       });
       router.push(`/r/${slug}?t=${ownerToken}`);
     } catch (cause) {
@@ -41,6 +50,43 @@ export function LancerForm() {
 
   return (
     <form onSubmit={onSubmit} className="flex w-full flex-col gap-5">
+      <fieldset className="flex flex-col gap-2">
+        <legend className="mb-2 text-sm font-medium">Tu le lances à qui&nbsp;?</legend>
+        <div className="flex gap-2">
+          <BoutonType
+            actif={type === "group"}
+            onClick={() => setType("group")}
+            libelle="À un groupe"
+          />
+          <BoutonType
+            actif={versUnePersonne}
+            onClick={() => setType("one_to_one")}
+            libelle="À une personne"
+          />
+        </div>
+      </fieldset>
+
+      {versUnePersonne && (
+        <div className="animate-pois-rise flex flex-col gap-2">
+          <label htmlFor="destinataire" className="text-sm font-medium">
+            Son prénom
+          </label>
+          <input
+            id="destinataire"
+            value={destinataire}
+            onChange={(e) =>
+              setDestinataire(e.target.value.slice(0, MAX_DESTINATAIRE))
+            }
+            placeholder="Marie"
+            autoComplete="off"
+            className="w-full rounded-2xl border border-border bg-surface px-4 py-4 text-lg outline-none placeholder:text-muted/60 focus:border-pois-fort"
+          />
+          <p className="text-xs text-muted">
+            On l&apos;accueille par son prénom, et elle répond en un seul tap.
+          </p>
+        </div>
+      )}
+
       <div className="flex flex-col gap-2">
         <label htmlFor="title" className="text-sm font-medium">
           Ton chiche
@@ -51,7 +97,11 @@ export function LancerForm() {
           onChange={(e) => setTitle(e.target.value.slice(0, MAX_TITLE))}
           rows={3}
           autoFocus
-          placeholder="On se fait un ciné vendredi soir&nbsp;?"
+          placeholder={
+            versUnePersonne
+              ? "Tu viens avec moi vendredi soir ?"
+              : "On se fait un ciné vendredi soir ?"
+          }
           className="w-full resize-none rounded-2xl border border-border bg-surface p-4 text-lg outline-none placeholder:text-muted/60 focus:border-pois-fort"
         />
         <span className="self-end text-xs text-muted">
@@ -88,7 +138,7 @@ export function LancerForm() {
 
       <button
         type="submit"
-        disabled={!title.trim() || pending}
+        disabled={!complet || pending}
         className="rounded-full bg-pois-fort px-6 py-4 text-lg font-semibold text-background transition disabled:opacity-40"
       >
         {pending ? "On lance…" : "Lance un chiche"}
@@ -97,5 +147,30 @@ export function LancerForm() {
         Sans compte, sans installation. Tes amis répondent en un tap.
       </p>
     </form>
+  );
+}
+
+function BoutonType({
+  actif,
+  onClick,
+  libelle,
+}: {
+  actif: boolean;
+  onClick: () => void;
+  libelle: string;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-pressed={actif}
+      className={`flex-1 rounded-full px-4 py-3 text-sm font-semibold transition ${
+        actif
+          ? "bg-pois ring-2 ring-pois-fort"
+          : "border border-border bg-surface text-muted hover:border-pois"
+      }`}
+    >
+      {libelle}
+    </button>
   );
 }

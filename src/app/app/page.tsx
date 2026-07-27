@@ -87,6 +87,9 @@ export default async function MesChiches() {
                   <span className="flex min-w-0 flex-1 flex-col">
                     <span className="truncate font-medium">{chiche.title}</span>
                     <span className="text-xs text-muted">
+                      {chiche.config?.destinataire
+                        ? `Pour ${chiche.config.destinataire} · `
+                        : ""}
                       {dateCourte.format(new Date(chiche.created_at))}
                       {chiche.status === "closed" && " · clos"}
                     </span>

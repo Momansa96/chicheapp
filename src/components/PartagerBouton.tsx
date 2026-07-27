@@ -11,10 +11,13 @@ import { useState } from "react";
 export function PartagerBouton({
   url,
   texte,
+  libelle = "Partager le chiche",
   variante = "principal",
 }: {
   url: string;
   texte: string;
+  /** « Envoyer à Marie » sur un 1-to-1 : on nomme la personne, on ne diffuse pas. */
+  libelle?: string;
   variante?: "principal" | "discret";
 }) {
   const [copie, setCopie] = useState(false);
@@ -50,7 +53,7 @@ export function PartagerBouton({
             : "rounded-full border border-pois-fort px-5 py-2.5 text-sm font-semibold text-pois-fort transition active:scale-[0.98]"
         }
       >
-        Partager le chiche
+        {libelle}
       </button>
       <p className="truncate rounded-xl bg-surface px-4 py-2 text-center text-xs text-muted">
         {copie ? "Lien copié ✓" : url}

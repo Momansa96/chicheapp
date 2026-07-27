@@ -51,7 +51,13 @@ export function Repondre({
     readAnsweredOnServer,
   );
   const [justAnswered, setJustAnswered] = useState(false);
-  const [name, setName] = useState("");
+
+  const destinataire = chiche.config?.destinataire?.trim() || "";
+  const versUnePersonne = chiche.type === "one_to_one";
+
+  // Sur un chiche 1-to-1, on sait déjà à qui on parle : le champ est prérempli
+  // et la réponse tient littéralement en un tap (§3).
+  const [name, setName] = useState(versUnePersonne ? destinataire : "");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -65,11 +71,15 @@ export function Repondre({
   }, [supabase, slug]);
 
   useEffect(() => {
+    // Un chiche 1-to-1 n'attend qu'une réponse : rien à rafraîchir, personne
+    // d'autre ne va répondre pendant qu'on lit.
+    if (versUnePersonne) return;
+
     const id = setInterval(() => {
       if (document.visibilityState === "visible") void refresh();
     }, POLL_MS);
     return () => clearInterval(id);
-  }, [refresh]);
+  }, [refresh, versUnePersonne]);
 
   async function repondre(answer: string) {
     const trimmed = name.trim();
@@ -103,12 +113,20 @@ export function Repondre({
         <span className="text-5xl" role="img" aria-hidden="true">
           {emoji}
         </span>
+        {versUnePersonne && destinataire && (
+          <p className="text-sm font-medium text-pois-fort">
+            Salut {destinataire}, c&apos;est pour toi.
+          </p>
+        )}
         <h1 className="text-balance text-2xl font-bold leading-snug">
           {chiche.title}
         </h1>
       </header>
 
-      {chauds.length > 0 && (
+      {/* La preuve sociale n'a de sens qu'en groupe : sur un 1-to-1, il n'y a
+          personne d'autre à citer, et afficher une liste vide dévaloriserait
+          la demande (§7). */}
+      {!versUnePersonne && chauds.length > 0 && (
         <p className="rounded-2xl bg-surface px-4 py-3 text-center text-sm text-muted">
           <strong className="font-semibold text-foreground">
             {listeDeNoms(chauds.map((r) => r.name))}

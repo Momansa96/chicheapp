@@ -6,7 +6,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { getResultsByToken, type OwnerChiche } from "@/lib/chiche";
 import { publicClient } from "@/lib/supabase/public";
 
-import { compteurRelevés, ListeReponses } from "./ListeReponses";
+import { intituleResultats, ListeReponses, messageVide } from "./ListeReponses";
 import { PartagerBouton } from "./PartagerBouton";
 
 const POLL_MS = 5000;
@@ -50,6 +50,7 @@ export function Resultats({
   }, [refresh]);
 
   const emoji = typeof chiche.config?.emoji === "string" ? chiche.config.emoji : "🫘";
+  const destinataire = chiche.config?.destinataire?.trim() || undefined;
 
   return (
     <main className="mx-auto flex w-full max-w-md flex-1 flex-col gap-7 px-5 py-10">
@@ -61,13 +62,20 @@ export function Resultats({
         <p className="text-sm text-muted">Ton chiche est lancé.</p>
       </header>
 
-      <PartagerBouton url={url} texte={chiche.title} />
+      <PartagerBouton
+        url={url}
+        texte={chiche.title}
+        libelle={destinataire ? `Envoyer à ${destinataire}` : "Partager le chiche"}
+      />
 
       <section className="flex flex-col gap-3">
         <h2 className="text-sm font-semibold uppercase tracking-wide text-muted">
-          {compteurRelevés(chiche.responses)}
+          {intituleResultats(chiche.responses, chiche.type, destinataire)}
         </h2>
-        <ListeReponses responses={chiche.responses} />
+        <ListeReponses
+          responses={chiche.responses}
+          vide={messageVide(chiche.type, destinataire)}
+        />
       </section>
 
       {/* §8 étape 6 place l'offre d'installation juste après le partage, mais

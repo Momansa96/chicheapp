@@ -3,6 +3,12 @@ import { ImageResponse } from "next/og";
 import { ANSWER_YES, getChicheBySlug } from "@/lib/chiche";
 import { publicClient } from "@/lib/supabase/public";
 
+function legendeGroupe(relevés: number): string {
+  if (relevés === 0) return "Réponds en un tap — aucun compte";
+  if (relevés === 1) return "1 personne a déjà relevé";
+  return `${relevés} personnes ont déjà relevé`;
+}
+
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 export const alt = "Un chiche à relever";
@@ -33,8 +39,18 @@ export default async function OpengraphImage({
   }
 
   const title = chiche?.title ?? "Un chiche t'attend";
-  const relevés =
-    chiche?.responses.filter((r) => r.answer === ANSWER_YES).length ?? 0;
+  const destinataire = chiche?.config?.destinataire?.trim();
+
+  // Sur un 1-to-1, l'aperçu s'adresse à quelqu'un : le compteur n'a pas de
+  // sens, le prénom si.
+  const pied =
+    chiche?.type === "one_to_one"
+      ? destinataire
+        ? `Pour ${destinataire}`
+        : "Rien que pour toi"
+      : legendeGroupe(
+          chiche?.responses.filter((r) => r.answer === ANSWER_YES).length ?? 0,
+        );
 
   return new ImageResponse(
     (
@@ -74,11 +90,7 @@ export default async function OpengraphImage({
         </div>
 
         <div style={{ display: "flex", fontSize: 34, color: "#7a6a58" }}>
-          {relevés === 0
-            ? "Réponds en un tap — aucun compte"
-            : relevés === 1
-              ? "1 personne a déjà relevé"
-              : `${relevés} personnes ont déjà relevé`}
+          {pied}
         </div>
       </div>
     ),

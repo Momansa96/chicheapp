@@ -32,9 +32,17 @@ export type OwnerChiche = Omit<PublicChiche, "responses"> & {
   responses: OwnerResponse[];
 };
 
-/** Options d'un chiche. Reste volontairement mince à l'Étape 1. */
+/** Options d'un chiche. */
 export type ChicheConfig = {
   emoji?: string;
+  /**
+   * Prénom du destinataire, pour les chiches `one_to_one` (§10 étape 5).
+   *
+   * Vit dans `config` et non dans une colonne : le type 1-to-1 est une variante
+   * d'interface, le modèle de données reste strictement identique à celui du
+   * type groupe.
+   */
+  destinataire?: string;
 };
 
 /** Les deux seules réponses possibles — voir le vocabulaire figé (§2). */
