@@ -20,7 +20,11 @@ Routes existantes :
 
 `/r/*` est délibérément hors de `/app` : c'est le seul écran accessible sans session, et il ne doit jamais tomber sous le scope du service worker — des résultats servis depuis le cache seraient périmés par construction.
 
-Reste à faire : Étape 4 (notifications push) et Étape 6 (polish). L'Étape 4 est bloquée par la décision §11.2 du plan (repli notification pour les non-installés).
+Reste à faire : **Étape 4 (notifications push) uniquement**, bloquée par la décision §11.2 du plan (repli notification pour les non-installés).
+
+## Ajouter un type de chiche
+
+`src/lib/types-chiche.ts` rassemble tout ce qui distingue un type d'un autre : libellés, et trois drapeaux de comportement (`nominatif`, `preuveSociale`, `polling`). Un nouveau type se déclare là, plus une migration étendant le `check` de `challenges.type` et une valeur dans `ChicheType`. Ne toucher aux composants que si le type demande une interaction réellement nouvelle — un sondage de créneaux aura besoin de plus que deux boutons, un « chiche ouvert » n'est qu'un jeu de libellés. Le modèle de données ne bouge pas : `answer` est du texte libre.
 
 ## Déploiement
 
