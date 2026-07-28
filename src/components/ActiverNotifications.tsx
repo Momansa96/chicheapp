@@ -14,6 +14,7 @@ import { createClient } from "@/lib/supabase/client";
 /**
  * Bouton d'activation des notifications.
  *
+ *
  * L'autorisation exige un geste utilisateur, et un prompt déclenché au
  * chargement est refusé d'office par le navigateur — d'où un bouton explicite,
  * jamais sur le premier écran (§9).
