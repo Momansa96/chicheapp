@@ -20,7 +20,17 @@ Routes existantes :
 
 `/r/*` est délibérément hors de `/app` : c'est le seul écran accessible sans session, et il ne doit jamais tomber sous le scope du service worker — des résultats servis depuis le cache seraient périmés par construction.
 
-Reste à faire : **Étape 4 (notifications push) uniquement**, bloquée par la décision §11.2 du plan (repli notification pour les non-installés).
+**Les six étapes du plan sont codées.** Ce qui reste est de la validation humaine (voir plus haut) et la décision §11.3 : limitation de débit sur `submit_response`, à trancher avant toute exposition large.
+
+Le §11.2 a été tranché **sans repli mail**. Ne pas le rouvrir sans raison : le push ne demande pas d'installation sur desktop ni sur Android en navigateur — seul iOS l'exige, depuis Safari 16.4. La population sans notification se réduit donc aux initiateurs iOS qui refusent l'installation, qui sont aussi ceux qui n'ont ni installé ni créé de compte. L'interface ne leur promet rien.
+
+## Notifications
+
+Le batching n'est pas une optimisation, c'est une exigence du plan : 15 réponses ne doivent produire qu'une notification. D'où un drainage par tâche planifiée (Supabase > Cron, toutes les minutes → Edge Function `envoyer-digests`) et non un trigger par ligne, qui ne saurait pas agréger. `responses.notified_at` tient lieu de file, et `reclamer_digests()` réclame et marque dans la même instruction — deux exécutions concurrentes ne peuvent pas notifier deux fois.
+
+`supabase/functions/envoyer-digests/message.ts` construit le message ; `index.ts` l'envoie. Garder cette séparation : elle rend le digest testable sans réseau et survivrait à l'ajout d'un canal.
+
+Mise en service (côté dashboard, hors code) : `npm run vapid` pour générer les clés, `NEXT_PUBLIC_VAPID_PUBLIC_KEY` dans l'app, `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` / `VAPID_SUBJECT` en secrets d'Edge Function, puis planifier la fonction chaque minute. Changer les clés VAPID invalide tous les abonnements existants.
 
 ## Ajouter un type de chiche
 
