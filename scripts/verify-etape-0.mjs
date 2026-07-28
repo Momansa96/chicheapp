@@ -136,6 +136,28 @@ const { error: badSlug } = await anon.rpc("submit_response", {
 });
 check(!!badSlug, "submit_response rejette un slug inconnu", badSlug?.message ?? "aucune erreur levée");
 
+// --- Limitation de débit (§11.3) -------------------------------------------
+// Le plafond (IP, chiche) est de 8 par heure. Une réponse a déjà été envoyée
+// plus haut : on en pousse 7 de plus, la 8e doit passer et la 9e être refusée.
+let refusee = null;
+for (let i = 0; i < 8 && !refusee; i++) {
+  const { error } = await anon.rpc("submit_response", {
+    p_slug: slug,
+    p_display_name: `Testeur ${i}`,
+    p_answer: "chiche",
+  });
+  if (error) refusee = { rang: i + 2, message: error.message };
+}
+
+check(
+  refusee !== null && /rate_limited/.test(refusee.message),
+  "submit_response applique la limitation de débit par (IP, chiche)",
+  refusee
+    ? `refus à la ${refusee.rang}e soumission : ${refusee.message}`
+    : "aucune soumission refusée après 9 tentatives — la limite ne s'applique pas" +
+      " (attendu si le client n'est pas derrière le proxy Supabase, ex. base locale)",
+);
+
 // --- Nettoyage --------------------------------------------------------------
 if (SERVICE) {
   const admin = createClient(URL, SERVICE, noSession);

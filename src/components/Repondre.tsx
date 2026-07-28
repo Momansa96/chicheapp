@@ -19,6 +19,7 @@ import {
   ANSWER_LATER,
   ANSWER_YES,
   getChicheBySlug,
+  RefusReponse,
   submitResponse,
   type PublicChiche,
 } from "@/lib/chiche";
@@ -36,6 +37,28 @@ const POLL_MS = 5000;
 
 /** Doit rester aligné sur la contrainte de `submit_response` (§7). */
 const MAX_NAME = 40;
+
+/**
+ * On ne dit jamais « tu as été limité » : le répondant qui tombe sur ce cas est
+ * bien plus souvent derrière le NAT d'un opérateur mobile qu'en train de
+ * tricher (§11.3). Le message reste neutre et invite à revenir.
+ */
+function messageRefus(cause: unknown): string {
+  if (!(cause instanceof RefusReponse)) {
+    return "Ça n'est pas passé. Réessaie dans un instant.";
+  }
+
+  switch (cause.motif) {
+    case "rate_limited":
+      return "Trop de réponses depuis ce réseau pour le moment. Réessaie dans quelques minutes.";
+    case "challenge_not_found":
+      return "Ce chiche vient d'être clos.";
+    case "invalid_name":
+      return "Ton prénom fait au plus 40 caractères.";
+    default:
+      return "Ça n'est pas passé. Réessaie dans un instant.";
+  }
+}
 
 export function Repondre({
   slug,
@@ -96,7 +119,7 @@ export function Repondre({
       await refresh();
     } catch (cause) {
       console.error(cause);
-      setError("Ça n'est pas passé. Réessaie dans un instant.");
+      setError(messageRefus(cause));
     } finally {
       setPending(false);
     }

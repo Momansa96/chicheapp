@@ -20,7 +20,9 @@ Routes existantes :
 
 `/r/*` est délibérément hors de `/app` : c'est le seul écran accessible sans session, et il ne doit jamais tomber sous le scope du service worker — des résultats servis depuis le cache seraient périmés par construction.
 
-**Les six étapes du plan sont codées.** Ce qui reste est de la validation humaine (voir plus haut) et la décision §11.3 : limitation de débit sur `submit_response`, à trancher avant toute exposition large.
+**Les six étapes du plan sont codées, et les décisions §11.2 et §11.3 sont tranchées.** Ce qui reste est de la validation humaine (voir plus haut).
+
+Le §11.3 est réglé **en base**, dans `submit_response` (migration 0007). Ne pas déplacer cette limite vers un middleware Next : le répondant appelle l'endpoint REST de Supabase directement depuis son navigateur, notre serveur n'est pas sur le chemin. Trois plafonds glissants sur une heure — 8 par (IP, chiche), 40 par IP, 300 par chiche — délibérément larges, parce qu'un faux positif coûte plus cher qu'un faux négatif : le NAT des opérateurs mobiles met plusieurs répondants légitimes derrière une même IP, et c'est exactement le trafic viral qu'on veut. À revoir avec du trafic réel. Aucune IP n'est stockée en clair : `md5(ip + sel)` et rétention d'une heure.
 
 Le §11.2 a été tranché **sans repli mail**. Ne pas le rouvrir sans raison : le push ne demande pas d'installation sur desktop ni sur Android en navigateur — seul iOS l'exige, depuis Safari 16.4. La population sans notification se réduit donc aux initiateurs iOS qui refusent l'installation, qui sont aussi ceux qui n'ont ni installé ni créé de compte. L'interface ne leur promet rien.
 

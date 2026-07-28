@@ -145,6 +145,20 @@ export async function getChicheBySlug(
   return (data as PublicChiche | null) ?? null;
 }
 
+/** Motifs de refus levés par `submit_response` (§7, §11.3). */
+export type MotifRefus =
+  | "rate_limited"
+  | "challenge_not_found"
+  | "invalid_name"
+  | "inconnu";
+
+export class RefusReponse extends Error {
+  constructor(readonly motif: MotifRefus) {
+    super(motif);
+    this.name = "RefusReponse";
+  }
+}
+
 /** Écriture publique — le seul chemin d'insertion dans `responses` pour `anon`. */
 export async function submitResponse(
   supabase: SupabaseClient,
@@ -157,5 +171,17 @@ export async function submitResponse(
     p_display_name: displayName,
     p_answer: answer,
   });
-  if (error) throw error;
+  if (!error) return;
+
+  // Postgres remonte ses `raise exception` dans le message : on les normalise
+  // ici pour que l'interface n'ait pas à faire de correspondance de chaînes.
+  const motif: MotifRefus = /rate_limited/.test(error.message)
+    ? "rate_limited"
+    : /challenge_not_found/.test(error.message)
+      ? "challenge_not_found"
+      : /invalid_name/.test(error.message)
+        ? "invalid_name"
+        : "inconnu";
+
+  throw new RefusReponse(motif);
 }
