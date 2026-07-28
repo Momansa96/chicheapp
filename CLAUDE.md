@@ -4,7 +4,19 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## État du dépôt
 
-**Étapes 0, 1, 2, 3 et 5 codées ; aucune n'est validée** — les critères de sortie du plan exigent des tests que seul un humain peut faire : un lien collé dans une vraie conversation WhatsApp (Étape 1), le service worker sur un vrai téléphone (Étape 3). Next.js 16 (App Router, Turbopack) + TypeScript + Tailwind 4.
+Next.js 16 (App Router, Turbopack) + TypeScript + Tailwind 4, déployé sur Vercel, base Supabase.
+
+État de validation au 2026-07-28 :
+
+| Étape | Code | Validation |
+|---|---|---|
+| 0 — Fondations | fait | **validée** (`npm run verify:etape-0`, 11/11 contre la vraie base) |
+| 1 — Boucle verticale | fait | aperçu WhatsApp **confirmé sur mobile** ; reste « un ami répond depuis son téléphone » |
+| 2 — Compte & dashboard | fait | **jamais exercée** — dépend de `{{ .Token }}` dans les templates d'e-mail |
+| 3 — Shell PWA | fait | **jamais exercée** sur un vrai téléphone |
+| 4 — Push | fait | **non configurée** : ni clés VAPID, ni fonction déployée, ni cron |
+| 5 — Type 1-to-1 | fait | vue passer en production |
+| 6 — Polish | fait | — |
 
 Routes existantes :
 
@@ -89,11 +101,12 @@ Ce ne sont pas les détails d'un framework, ce sont les contraintes qui font que
 1. **Le service worker ne doit jamais intercepter `/c/*`.** Scope strict sur `/app`. Un chiche servi depuis le cache = compteur périmé ou page vide chez le répondant.
 2. **`/c/[slug]` doit être rendu côté serveur avec des balises OG dynamiques.** Les crawlers WhatsApp/Instagram/iMessage n'exécutent pas JS ; sans SSR, le lien partagé s'affiche comme une carte vide et la conversion meurt. C'est la raison d'être du choix Next.js. Image OG générée via `@vercel/og` sur `/c/[slug]/opengraph-image`.
 3. **Jamais de `robots: noindex` générique sur `/c/[slug]`.** Les crawlers Facebook et WhatsApp le respectent et refusent alors de produire le moindre aperçu — le lien partagé s'affiche nu. L'erreur a été commise et corrigée le 2026-07-28 ; elle est invisible en test local et ne se voit que dans une vraie conversation. Pour tenir les chiches hors des moteurs, viser uniquement `googleBot`, que les crawlers d'aperçu ignorent. Corollaire de test : **WhatsApp Web n'affiche pas les aperçus** que l'application mobile affiche — toujours valider depuis un téléphone, et avec un slug neuf, WhatsApp mettant en cache l'absence d'aperçu par URL.
-4. **Le slug est une frontière de sécurité**, pas un identifiant cosmétique : `nanoid(10)`.
-5. **Aucune policy RLS pour le rôle `anon`.** Une policy `SELECT` sur `challenges` pour `anon`, même en `using (true)`, expose tous les chiches de tous les utilisateurs via l'API Supabase. Tout accès public passe exclusivement par les fonctions `security definer` `get_challenge_by_slug()` et `submit_response()`, qui contrôlent les colonnes exposées. Toute nouvelle fonction `security definer` doit porter `set search_path = public`.
-6. **Corollaire du point 5 :** `anon` ne peut pas s'abonner à Realtime. Le compteur live de la page publique se fait par refetch + polling (~5 s). Realtime n'existe que côté initiateur authentifié.
-7. **`owner_id` n'est jamais nul.** `signInAnonymously()` crée une vraie ligne `auth.users` ; la conversion en compte réel (OTP) conserve le même UUID, donc aucune migration de données. `owner_token` existe en plus pour franchir la frontière de stockage Safari ↔ PWA installée sur iOS.
-8. **Auth par OTP 6 chiffres, jamais magic link** : un lien cliqué dans un mail s'ouvre dans le navigateur par défaut, pas dans la PWA installée.
+4. **L'aperçu WhatsApp est une course.** Il se fabrique pendant que l'utilisateur tape son message et se perd s'il envoie avant qu'il soit prêt — or le §8 enchaîne création puis partage immédiat. D'où deux dispositifs qui n'ont l'air de rien : l'en-tête `s-maxage` sur `opengraph-image` (sans lui Satori recalcule l'image à chaque appel, 1 à 2 s) et les deux `fetch()` de préchauffage au montage de `Resultats.tsx`, qui lancent la génération pendant que l'utilisateur lit l'écran. **Ne pas les supprimer** : ils ressemblent à du code mort, ils sont la différence entre un aperçu et un lien nu. Mesuré en production : 1,7 s → 0,24 s.
+5. **Le slug est une frontière de sécurité**, pas un identifiant cosmétique : `nanoid(10)`.
+6. **Aucune policy RLS pour le rôle `anon`.** Une policy `SELECT` sur `challenges` pour `anon`, même en `using (true)`, expose tous les chiches de tous les utilisateurs via l'API Supabase. Tout accès public passe exclusivement par les fonctions `security definer` `get_challenge_by_slug()` et `submit_response()`, qui contrôlent les colonnes exposées. Toute nouvelle fonction `security definer` doit porter `set search_path = public`.
+7. **Corollaire du point 6 :** `anon` ne peut pas s'abonner à Realtime. Le compteur live de la page publique se fait par refetch + polling (~5 s). Realtime n'existe que côté initiateur authentifié.
+8. **`owner_id` n'est jamais nul.** `signInAnonymously()` crée une vraie ligne `auth.users` ; la conversion en compte réel (OTP) conserve le même UUID, donc aucune migration de données. `owner_token` existe en plus pour franchir la frontière de stockage Safari ↔ PWA installée sur iOS.
+9. **Auth par OTP 6 chiffres, jamais magic link** : un lien cliqué dans un mail s'ouvre dans le navigateur par défaut, pas dans la PWA installée.
 
 Le schéma SQL complet, les policies et le corps des fonctions sont dans `chiche-plan.md` §6–§7 — les migrations dans `supabase/migrations/` en sont la transcription.
 
