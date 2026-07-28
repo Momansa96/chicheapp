@@ -13,9 +13,11 @@
  */
 import { createClient } from "@supabase/supabase-js";
 
+let fichierCharge = null;
 for (const f of [".env.local", ".env"]) {
   try {
     process.loadEnvFile(f);
+    fichierCharge = f;
     break;
   } catch {
     // fichier absent, on essaie le suivant
@@ -26,10 +28,29 @@ const URL = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const ANON = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 const SERVICE = process.env.SUPABASE_SERVICE_ROLE_KEY;
 
-if (!URL || !ANON) {
+// Distinguer « pas de fichier » de « variable laissée vide » : les deux
+// produisent la même panne mais n'appellent pas du tout le même geste.
+if (!fichierCharge) {
   console.error(
-    "✗ NEXT_PUBLIC_SUPABASE_URL / NEXT_PUBLIC_SUPABASE_ANON_KEY manquantes.\n" +
-      "  Copie .env.example vers .env.local et renseigne-les.",
+    "✗ Aucun fichier .env.local ni .env trouvé.\n" +
+      "  Copie .env.example vers .env.local et renseigne-le.",
+  );
+  process.exit(1);
+}
+
+const vides = [
+  ["NEXT_PUBLIC_SUPABASE_URL", URL],
+  ["NEXT_PUBLIC_SUPABASE_ANON_KEY", ANON],
+]
+  .filter(([, valeur]) => !valeur)
+  .map(([nom]) => nom);
+
+if (vides.length) {
+  console.error(
+    `✗ ${fichierCharge} est bien lu, mais ${vides.join(" et ")} ${
+      vides.length > 1 ? "sont vides" : "est vide"
+    }.\n` +
+      "  Les valeurs sont dans le dashboard Supabase : Settings > API.",
   );
   process.exit(1);
 }
@@ -40,7 +61,8 @@ const check = (ok, label, detail = "") => {
   console.log(`${ok ? "✓" : "✗"} ${label}${detail ? `\n    ${detail}` : ""}`);
 };
 
-const slug = `test-${Math.floor(process.hrtime.bigint() % 100000000n)}`;
+// Interpolé tel quel : Math.floor refuse un BigInt.
+const slug = `test-${process.hrtime.bigint() % 100000000n}`;
 const noSession = {
   auth: {
     persistSession: false,
