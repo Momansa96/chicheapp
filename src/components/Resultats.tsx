@@ -50,6 +50,20 @@ export function Resultats({
     return () => clearInterval(id);
   }, [refresh]);
 
+  /**
+   * Préchauffe la page publique et son image OG.
+   *
+   * WhatsApp fabrique l'aperçu pendant que l'utilisateur tape son message, et
+   * l'abandonne s'il appuie sur envoyer avant qu'il soit prêt. Or c'est
+   * exactement l'enchaînement du §8 : on arrive ici, on partage dans la foulée.
+   * Ces deux requêtes lancent la génération pendant qu'il lit l'écran, de sorte
+   * que le crawler trouve tout déjà chaud.
+   */
+  useEffect(() => {
+    void fetch(url).catch(() => {});
+    void fetch(`${url}/opengraph-image`).catch(() => {});
+  }, [url]);
+
   const type = descripteur(chiche.type);
   const emoji = emojiDe(chiche.config);
   const destinataire = destinataireDe(chiche.config);

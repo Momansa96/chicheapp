@@ -123,6 +123,20 @@ export default async function OpengraphImage({
         </div>
       </div>
     ),
-    size,
+    {
+      ...size,
+      // Satori coûte une à deux secondes par génération, et l'aperçu est
+      // fabriqué par WhatsApp pendant que l'utilisateur tape son message : si
+      // l'image n'est pas prête avant qu'il appuie sur envoyer, le lien part nu.
+      // Sans cet en-tête, Next émet `max-age=0, must-revalidate` et l'image est
+      // recalculée à chaque appel.
+      //
+      // Dix minutes de fraîcheur suffisent : seul le compteur peut changer, et
+      // WhatsApp fige de toute façon l'aperçu au moment du partage.
+      headers: {
+        "Cache-Control":
+          "public, max-age=0, s-maxage=600, stale-while-revalidate=86400",
+      },
+    },
   );
 }
