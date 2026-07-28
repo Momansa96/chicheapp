@@ -8,11 +8,15 @@ import { descripteur } from "@/lib/types-chiche";
 import { loadChiche } from "./data";
 
 /**
- * Rendu dynamique obligatoire : le nombre de réponses change en permanence, et
- * un répondant qui voit un compteur périmé perd la preuve sociale — c'est le
- * premier levier de participation (§7).
+ * Revalidation courte plutôt que `force-dynamic`.
+ *
+ * `force-dynamic` émettait `cache-control: no-store`, que les crawilers
+ * d'aperçu digèrent mal — et l'aperçu est le premier facteur de conversion
+ * (§4). Dix secondes ne coûtent rien à la preuve sociale : la page est
+ * identique pour tout le monde (aucune session), et le compteur vu par le
+ * répondant est de toute façon rafraîchi côté client toutes les 5 s.
  */
-export const dynamic = "force-dynamic";
+export const revalidate = 10;
 
 type Props = { params: Promise<{ slug: string }> };
 
@@ -29,6 +33,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     return { title: "Chiche introuvable", robots: { index: false } };
   }
 
+
   // C'est souvent la seule chose que le destinataire lit avant de décider
   // s'il ouvre — donc le premier facteur de conversion (§4).
   const description = descripteur(chiche.type).accroche(chiche);
@@ -36,7 +41,15 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return {
     title: chiche.title,
     description,
-    robots: { index: false }, // un chiche est privé : il se partage, il ne se référence pas
+    // Surtout PAS de `robots: noindex` ici : les crawlers Facebook et WhatsApp
+    // le respectent et refusent alors de produire le moindre aperçu — le lien
+    // partagé s'affiche nu, ce qui tue la conversion à la racine (§12).
+    //
+    // On vise donc uniquement Googlebot, qui lit sa propre balise et que les
+    // crawlers d'aperçu ignorent. Un chiche reste ainsi hors des moteurs de
+    // recherche, et sa confidentialité repose sur ce qui la porte vraiment :
+    // les 64 bits d'entropie du slug (§5).
+    robots: { googleBot: { index: false, follow: false } },
     openGraph: {
       type: "website",
       siteName: "Chiche",
