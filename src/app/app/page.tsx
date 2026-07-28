@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
+import { ActiverNotifications } from "@/components/ActiverNotifications";
 import { InstallerApp } from "@/components/InstallerApp";
 import { PoisChiche } from "@/components/PoisChiche";
 import { ANSWER_YES, type ChicheConfig, type ChicheStatus } from "@/lib/chiche";
@@ -48,10 +49,16 @@ export default async function MesChiches() {
     <main className="mx-auto flex w-full max-w-md flex-1 flex-col gap-6 px-5 py-8">
       <h1 className="text-2xl font-bold">Mes chiches</h1>
 
-      {/* L'installation se propose une fois la valeur livrée, jamais sur le
-          premier écran — et le prompt Android exige de toute façon d'être dans
-          le scope du manifest, donc ici (§8 étape 6, §9). */}
-      {chiches.length > 0 && <InstallerApp />}
+      {/* L'installation puis les notifications se proposent une fois la valeur
+          livrée, jamais sur le premier écran — et le prompt Android exige de
+          toute façon d'être dans le scope du manifest, donc ici (§8 étape 6,
+          §9). */}
+      {chiches.length > 0 && (
+        <>
+          <InstallerApp />
+          <ActiverNotifications />
+        </>
+      )}
 
       {user.is_anonymous && chiches.length > 0 && (
         <Link

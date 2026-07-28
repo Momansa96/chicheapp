@@ -77,3 +77,53 @@ self.addEventListener("message", (event) => {
     event.waitUntil(caches.delete(CACHE));
   }
 });
+
+/**
+ * Réception d'un digest (§10 étape 4).
+ *
+ * Le serveur envoie déjà un message agrégé — « Marie et Paul relèvent ton
+ * chiche » — jamais une notification par réponse. Le `tag` par chiche fait que
+ * deux digests successifs sur le même chiche se remplacent au lieu de
+ * s'empiler.
+ */
+self.addEventListener("push", (event) => {
+  if (!event.data) return;
+
+  let charge;
+  try {
+    charge = event.data.json();
+  } catch {
+    return;
+  }
+
+  event.waitUntil(
+    self.registration.showNotification(charge.title ?? "Chiche", {
+      body: charge.body ?? "",
+      icon: "/icons/icon-192.png",
+      badge: "/icons/icon-192.png",
+      tag: charge.url ?? "chiche",
+      renotify: true,
+      data: { url: charge.url ?? "/app" },
+    }),
+  );
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const cible = event.notification.data?.url ?? "/app";
+
+  // Réutiliser un onglet déjà ouvert sur le shell plutôt que d'en empiler un
+  // nouveau à chaque notification.
+  event.waitUntil(
+    self.clients
+      .matchAll({ type: "window", includeUncontrolled: true })
+      .then((fenetres) => {
+        for (const fenetre of fenetres) {
+          if (new URL(fenetre.url).pathname.startsWith("/app") && "focus" in fenetre) {
+            return fenetre.navigate(cible).then((f) => f?.focus());
+          }
+        }
+        return self.clients.openWindow(cible);
+      }),
+  );
+});
