@@ -1,25 +1,44 @@
 @import "tailwindcss";
 
-/* Identité : le pois chiche — rond, beige, sympathique (chiche-plan.md §2). */
+/* Identité : le pois chiche — rond, beige, sympathique (chiche-plan.md §2).
+ *
+ * Le fond est un sable franc et la carte est l'élément le plus clair, jamais
+ * l'inverse. Une carte blanche sur une crème très pâle ne se détachait qu'à
+ * 1.06 de rapport de contraste : les cartes de `bg-surface` (preuve sociale,
+ * lignes de réponses, état vide) flottaient sans bord perceptible, et aucune
+ * ombre ne les rattrapait. Poser le contenu sur le point le plus clair le met
+ * en avant au lieu de le creuser.
+ *
+ * `muted` et `pois-fort` sont volontairement plus sombres qu'ils n'en ont
+ * l'air nécessaire : à leurs valeurs précédentes (4.93 et 4.72) ils n'avaient
+ * aucune marge, et le moindre assombrissement du fond les faisait passer sous
+ * le seuil AA. C'est cette absence de marge, plus que la carte elle-même, qui
+ * bloquait toute correction.
+ */
 :root {
-  --background: #fdf8ef;
+  --background: #f2e7d3;
   --foreground: #2b2118;
-  --surface: #ffffff;
+  --surface: #fffdf9;
   --pois: #d9b382;
-  --pois-fort: #8a6a3b;
-  --muted: #7a6a58;
-  --border: #e7dbc6;
+  --pois-fort: #75592f;
+  --muted: #6b5c4a;
+  --border: #9c8158;
+
+  /* Encre posée sur `--pois`, qui est le seul ton identique dans les deux
+     thèmes. Y laisser `--foreground` rendait le libellé du type de chiche
+     sélectionné illisible en sombre : blanc cassé sur sable, soit 1.63. */
+  --sur-pois: #2b2118;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
     --background: #16120c;
     --foreground: #f2e9da;
-    --surface: #211a12;
+    --surface: #2e251a;
     --pois: #d9b382;
     --pois-fort: #e8c795;
     --muted: #a5947e;
-    --border: #33291d;
+    --border: #776244;
   }
 }
 
@@ -29,6 +48,7 @@
   --color-surface: var(--surface);
   --color-pois: var(--pois);
   --color-pois-fort: var(--pois-fort);
+  --color-sur-pois: var(--sur-pois);
   --color-muted: var(--muted);
   --color-border: var(--border);
   --font-sans: var(--font-geist-sans);

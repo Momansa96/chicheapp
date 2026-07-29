@@ -8,11 +8,15 @@ export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 export const alt = "Un chiche à relever";
 
-const CREME = "#fdf8ef";
+// Volontairement la couleur de carte (`--surface`) et non le fond sable de
+// l'application : cette image s'affiche dans une conversation WhatsApp, dont
+// le fond clair est lui-même un beige (#ece5dd). Le sable s'y fondrait ; le
+// blanc chaud s'en détache et fait lire la carte comme une carte.
+const CREME = "#fffdf9";
 const POIS = "#d9b382";
-const POIS_FORT = "#8a6a3b";
+const POIS_FORT = "#75592f";
 const ENCRE = "#2b2118";
-const MUET = "#7a6a58";
+const MUET = "#6b5c4a";
 
 const POIS_PATH =
   "M32 5c-3.7 0-6.3 2.3-7.9 4.9C13.3 12.7 5.5 22.2 5.5 33.5 5.5 46.9 17.4 58 32 58s26.5-11.1 26.5-24.5c0-11.3-7.8-20.8-18.6-23.6C38.3 7.3 35.7 5 32 5z";

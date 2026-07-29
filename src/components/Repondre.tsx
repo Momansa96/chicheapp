@@ -170,7 +170,7 @@ export function Repondre({
             placeholder="Ton prénom"
             autoComplete="given-name"
             enterKeyHint="done"
-            className="w-full rounded-2xl border border-border bg-surface px-4 py-4 text-center text-lg outline-none placeholder:text-muted/60 focus:border-pois-fort"
+            className="w-full rounded-2xl border border-border bg-surface px-4 py-4 text-center text-lg outline-none placeholder:text-muted focus:border-pois-fort"
           />
 
           {error && (

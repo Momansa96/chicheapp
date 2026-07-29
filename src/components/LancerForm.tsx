@@ -78,7 +78,7 @@ export function LancerForm() {
             }
             placeholder="Marie"
             autoComplete="off"
-            className="w-full rounded-2xl border border-border bg-surface px-4 py-4 text-lg outline-none placeholder:text-muted/60 focus:border-pois-fort"
+            className="w-full rounded-2xl border border-border bg-surface px-4 py-4 text-lg outline-none placeholder:text-muted focus:border-pois-fort"
           />
           <p className="text-xs text-muted">
             On l&apos;accueille par son prénom, et elle répond en un seul tap.
@@ -97,7 +97,7 @@ export function LancerForm() {
           rows={3}
           autoFocus
           placeholder={desc.exemple}
-          className="w-full resize-none rounded-2xl border border-border bg-surface p-4 text-lg outline-none placeholder:text-muted/60 focus:border-pois-fort"
+          className="w-full resize-none rounded-2xl border border-border bg-surface p-4 text-lg outline-none placeholder:text-muted focus:border-pois-fort"
         />
         <span className="self-end text-xs text-muted">
           {title.length}/{MAX_TITLE}
@@ -161,7 +161,7 @@ function BoutonType({
       aria-pressed={actif}
       className={`flex-1 rounded-full px-4 py-3 text-sm font-semibold transition ${
         actif
-          ? "bg-pois ring-2 ring-pois-fort"
+          ? "bg-pois text-sur-pois ring-2 ring-pois-fort"
           : "border border-border bg-surface text-muted hover:border-pois"
       }`}
     >

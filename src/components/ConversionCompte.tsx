@@ -99,7 +99,7 @@ export function ConversionCompte({ mode }: { mode: "conversion" | "connexion" })
           value={email}
           onChange={(e) => setEmail(e.target.value)}
           placeholder="toi@exemple.fr"
-          className="w-full rounded-2xl border border-border bg-surface px-4 py-4 text-lg outline-none placeholder:text-muted/60 focus:border-pois-fort"
+          className="w-full rounded-2xl border border-border bg-surface px-4 py-4 text-lg outline-none placeholder:text-muted focus:border-pois-fort"
         />
         {error && (
           <p role="alert" className="text-sm text-red-700 dark:text-red-400">
@@ -136,7 +136,7 @@ export function ConversionCompte({ mode }: { mode: "conversion" | "connexion" })
         value={code}
         onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
         placeholder="123456"
-        className="w-full rounded-2xl border border-border bg-surface px-4 py-4 text-center font-mono text-3xl tracking-[0.4em] outline-none placeholder:text-muted/40 focus:border-pois-fort"
+        className="w-full rounded-2xl border border-border bg-surface px-4 py-4 text-center font-mono text-3xl tracking-[0.4em] outline-none placeholder:text-muted focus:border-pois-fort"
       />
       {error && (
         <p role="alert" className="text-sm text-red-700 dark:text-red-400">
