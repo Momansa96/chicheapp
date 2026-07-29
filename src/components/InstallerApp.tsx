@@ -86,9 +86,14 @@ export function InstallerApp() {
           </button>
           {tutoIOS && (
             <ol className="animate-pois-rise flex list-inside list-decimal flex-col gap-2 rounded-xl bg-background px-4 py-3 text-sm text-muted">
+              {/* « Depuis cet écran » n'est pas une précaution de style :
+                  iOS enregistre l'URL courante, pas le `start_url` du
+                  manifest. Ajoutée depuis la landing, l'app s'ouvrirait sur le
+                  formulaire de création au lieu du tableau de bord. */}
               <li>
-                Appuie sur <strong className="text-foreground">Partager</strong> en bas
-                de Safari
+                <strong className="text-foreground">Depuis cet écran</strong>, appuie
+                sur <strong className="text-foreground">Partager</strong> en bas de
+                Safari
               </li>
               <li>
                 Choisis{" "}
@@ -96,6 +101,12 @@ export function InstallerApp() {
               </li>
               <li>
                 Valide avec <strong className="text-foreground">Ajouter</strong>
+              </li>
+              <li>
+                Rouvre Chiche{" "}
+                <strong className="text-foreground">par sa nouvelle icône</strong> — ce
+                mode d&apos;emploi disparaîtra, et le bouton de notifications
+                apparaîtra
               </li>
             </ol>
           )}
