@@ -10,12 +10,17 @@
 import { mkdir } from "node:fs/promises";
 import sharp from "sharp";
 
-// Même tracé que src/components/PoisChiche.tsx, dans un viewBox 64.
-const POIS =
-  "M32 5c-3.7 0-6.3 2.3-7.9 4.9C13.3 12.7 5.5 22.2 5.5 33.5 5.5 46.9 17.4 58 32 58s26.5-11.1 26.5-24.5c0-11.3-7.8-20.8-18.6-23.6C38.3 7.3 35.7 5 32 5z";
+// Mêmes tracés que src/components/PoisChiche.tsx, dans un viewBox 64. Les deux
+// jeux doivent rester synchronisés : c'est le même logo, dessiné deux fois
+// parce que sharp ne sait pas rendre un composant React.
+const CORPS =
+  "M36.4 4.1c-3-1-6.1.3-8.1 3.2C15.4 10.3 5.6 20.9 5.6 33.6 5.6 47.2 17.3 58.7 31.9 58.7c15.1 0 27.1-11.3 27.1-25.4 0-11.2-7.5-20.7-18.1-24.1-.6-2.7-2.1-4.4-4.5-5.1z";
+const OMBRE =
+  "M5.6 33.6C5.6 47.2 17.3 58.7 31.9 58.7 47 58.7 59 47.4 59 33.3 58.2 47 46.6 56.2 31.9 56.2 17.2 56.2 6.4 47 5.6 33.6z";
+const REFLET = "M28.3 7.3C15.4 10.3 5.6 20.9 5.6 33.6c3.6-10.9 10.6-18.4 21-22.6z";
 
 const CREME = "#f2e7d3";
-const CHICHE = "#c68f4a";
+const CHICHE = "#b87d24";
 
 /**
  * @param couverture Fraction de la tuile occupée par le pois chiche.
@@ -29,7 +34,19 @@ function svg(taille, couverture) {
     `<svg xmlns="http://www.w3.org/2000/svg" width="${taille}" height="${taille}" viewBox="0 0 ${taille} ${taille}">
        <rect width="${taille}" height="${taille}" fill="${CREME}"/>
        <g transform="translate(${marge},${marge}) scale(${echelle})">
-         <path d="${POIS}" fill="${CHICHE}"/>
+         <path d="${CORPS}" fill="${CHICHE}"/>
+         <path d="${OMBRE}" fill="#000" fill-opacity=".12"/>
+         <path d="${REFLET}" fill="#fff" fill-opacity=".34"/>
+         <g fill="#000" fill-opacity=".06">
+           <circle cx="19.5" cy="26" r="1.6"/>
+           <circle cx="46" cy="24" r="1.3"/>
+           <circle cx="42" cy="46" r="1.5"/>
+         </g>
+         <g fill="${CREME}" stroke="${CREME}">
+           <circle cx="24.4" cy="31.4" r="3.1"/>
+           <path d="M35.4 32.6c1.8-2.9 6.3-2.9 8.1 0" fill="none" stroke-width="2.8" stroke-linecap="round"/>
+           <path d="M25.2 40.2c3.4 4.8 11.1 4.8 14.5-.9" fill="none" stroke-width="2.8" stroke-linecap="round"/>
+         </g>
        </g>
      </svg>`,
   );

@@ -14,12 +14,49 @@ export const alt = "Un chiche à relever";
 // blanc chaud s'en détache et fait lire la carte comme une carte.
 const CREME = "#fffdf9";
 const POIS = "#d9b382";
+const CHICHE = "#b87d24";
 const POIS_FORT = "#75592f";
 const ENCRE = "#2b2118";
 const MUET = "#6b5c4a";
 
+// Mêmes tracés que src/components/PoisChiche.tsx.
 const POIS_PATH =
-  "M32 5c-3.7 0-6.3 2.3-7.9 4.9C13.3 12.7 5.5 22.2 5.5 33.5 5.5 46.9 17.4 58 32 58s26.5-11.1 26.5-24.5c0-11.3-7.8-20.8-18.6-23.6C38.3 7.3 35.7 5 32 5z";
+  "M36.4 4.1c-3-1-6.1.3-8.1 3.2C15.4 10.3 5.6 20.9 5.6 33.6 5.6 47.2 17.3 58.7 31.9 58.7c15.1 0 27.1-11.3 27.1-25.4 0-11.2-7.5-20.7-18.1-24.1-.6-2.7-2.1-4.4-4.5-5.1z";
+const POIS_OMBRE =
+  "M5.6 33.6C5.6 47.2 17.3 58.7 31.9 58.7 47 58.7 59 47.4 59 33.3 58.2 47 46.6 56.2 31.9 56.2 17.2 56.2 6.4 47 5.6 33.6z";
+const POIS_REFLET =
+  "M28.3 7.3C15.4 10.3 5.6 20.9 5.6 33.6c3.6-10.9 10.6-18.4 21-22.6z";
+
+/**
+ * La mascotte complète, clin d'œil compris — réservée à la marque en tête de
+ * carte. Les deux autres pois chiches de l'image restent des silhouettes nues :
+ * l'un est à 14 % d'opacité, l'autre fait 26 px, et dans les deux cas le
+ * modelé ne se verrait pas.
+ */
+function Mascotte({ taille, teinte }: { taille: number; teinte: string }) {
+  return (
+    <svg width={taille} height={taille} viewBox="0 0 64 64">
+      <path d={POIS_PATH} fill={teinte} />
+      <path d={POIS_OMBRE} fill="#000" fillOpacity={0.12} />
+      <path d={POIS_REFLET} fill="#fff" fillOpacity={0.34} />
+      <circle cx="24.4" cy="31.4" r="3.1" fill={CREME} />
+      <path
+        d="M35.4 32.6c1.8-2.9 6.3-2.9 8.1 0"
+        fill="none"
+        stroke={CREME}
+        strokeWidth="2.8"
+        strokeLinecap="round"
+      />
+      <path
+        d="M25.2 40.2c3.4 4.8 11.1 4.8 14.5-.9"
+        fill="none"
+        stroke={CREME}
+        strokeWidth="2.8"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+}
 
 /**
  * Le titre est saisi librement : il faut que l'image tienne aussi bien pour
@@ -93,9 +130,7 @@ export default async function OpengraphImage({
         </div>
 
         <div style={{ display: "flex", alignItems: "center", gap: 18 }}>
-          <svg width="56" height="56" viewBox="0 0 64 64">
-            <path d={POIS_PATH} fill={POIS} />
-          </svg>
+          <Mascotte taille={76} teinte={CHICHE} />
           <span style={{ fontSize: 38, fontWeight: 700, color: POIS_FORT }}>
             Chiche
           </span>

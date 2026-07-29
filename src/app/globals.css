@@ -28,6 +28,12 @@
      thèmes. Y laisser `--foreground` rendait le libellé du type de chiche
      sélectionné illisible en sombre : blanc cassé sur sable, soit 1.63. */
   --sur-pois: #2b2118;
+
+  /* La mascotte a sa propre teinte, plus soutenue que `--pois`. Les deux ne
+     jouent pas le même rôle : `--pois` est un aplat qui doit rester discret
+     derrière un libellé, la mascotte est une illustration qui doit tenir seule
+     et garder son clin d'œil lisible à 64 px. */
+  --chiche: #b87d24;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -39,6 +45,7 @@
     --pois-fort: #e8c795;
     --muted: #a5947e;
     --border: #776244;
+    --chiche: #d9a052;
   }
 }
 
@@ -49,6 +56,7 @@
   --color-pois: var(--pois);
   --color-pois-fort: var(--pois-fort);
   --color-sur-pois: var(--sur-pois);
+  --color-chiche: var(--chiche);
   --color-muted: var(--muted);
   --color-border: var(--border);
   --font-sans: var(--font-geist-sans);

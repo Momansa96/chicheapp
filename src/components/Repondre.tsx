@@ -217,8 +217,11 @@ function Confirmation({ answer, anime }: { answer: string; anime: boolean }) {
       aria-live="polite"
       className="flex flex-col items-center gap-5 text-center"
     >
+      {/* Le clin d'œil est la récompense : on ne le fait pas à quelqu'un qui
+          vient de décliner. Un refus reçoit la silhouette nue, en sourdine. */}
       <PoisChiche
-        className={`h-20 w-20 ${accepte ? "text-pois" : "text-border"} ${
+        visage={accepte}
+        className={`h-20 w-20 ${accepte ? "text-chiche" : "text-border"} ${
           anime ? "animate-pois-pop" : ""
         }`}
       />

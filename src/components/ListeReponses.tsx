@@ -19,7 +19,7 @@ export function ListeReponses({
   if (responses.length === 0) {
     return (
       <div className="flex flex-col items-center gap-3 rounded-2xl bg-surface px-4 py-10 text-center">
-        <PoisChiche visage className="h-14 w-14 text-pois/50" />
+        <PoisChiche className="h-14 w-14 text-chiche/45" />
         <p className="text-sm text-muted">
           {vide ?? "Partage le lien — les réponses arrivent ici en direct."}
         </p>
