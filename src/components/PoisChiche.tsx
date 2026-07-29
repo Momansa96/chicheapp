@@ -16,13 +16,15 @@
  * Le visage est creusé dans la couleur du fond, jamais dans une teinte fixe :
  * en sombre le corps s'éclaircit, et un visage crème y disparaîtrait.
  */
+export type HumeurPoisChiche = "clin" | "triste" | "aucune";
+
 export function PoisChiche({
   className = "",
-  visage = true,
+  humeur = "clin",
 }: {
   className?: string;
-  /** À couper pour une silhouette nue — le sillon prend alors le relais. */
-  visage?: boolean;
+  /** `aucune` donne la silhouette nue — le sillon prend alors le relais. */
+  humeur?: HumeurPoisChiche;
 }) {
   return (
     <svg viewBox="0 0 64 64" className={className} aria-hidden="true">
@@ -46,7 +48,7 @@ export function PoisChiche({
         <circle cx="42" cy="46" r="1.5" />
       </g>
 
-      {visage ? (
+      {humeur === "clin" && (
         <g className="fill-background stroke-background">
           <circle cx="24.4" cy="31.4" r="3.1" />
           {/* L'œil droit est un arc remontant : c'est tout le clin d'œil. */}
@@ -63,7 +65,38 @@ export function PoisChiche({
             strokeLinecap="round"
           />
         </g>
-      ) : (
+      )}
+
+      {/* Déçu, pas effondré : « une autre fois » est un report, pas un drame.
+          Ce sont les sourcils qui portent l'émotion — extrémités intérieures
+          relevées. Sans eux, deux ronds et une moue ne lisent que « neutre
+          contrarié », et l'écart avec le clin d'œil disparaît en petit. */}
+      {humeur === "triste" && (
+        <g className="fill-background stroke-background">
+          <circle cx="24.4" cy="32.2" r="2.8" />
+          <circle cx="39.6" cy="32.2" r="2.8" />
+          <path
+            d="M20.6 26.2c1.9-1.3 4.2-1.6 6.3-.8"
+            fill="none"
+            strokeWidth="2.2"
+            strokeLinecap="round"
+          />
+          <path
+            d="M43.4 26.2c-1.9-1.3-4.2-1.6-6.3-.8"
+            fill="none"
+            strokeWidth="2.2"
+            strokeLinecap="round"
+          />
+          <path
+            d="M25.6 43.8c3.3-4.6 10.7-4.6 14 .9"
+            fill="none"
+            strokeWidth="2.8"
+            strokeLinecap="round"
+          />
+        </g>
+      )}
+
+      {humeur === "aucune" && (
         <path
           d="M38.2 11.4C44 15.9 47.9 22 48.9 29.3"
           fill="none"

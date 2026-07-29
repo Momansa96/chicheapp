@@ -34,7 +34,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
       <header className="border-b border-border">
         <div className="mx-auto flex w-full max-w-md items-center justify-between px-5 py-4">
           <Link href="/app" className="flex items-center gap-2 font-bold">
-            <PoisChiche className="h-6 w-6 text-pois" />
+            <PoisChiche className="h-6 w-6 text-chiche" />
             Chiche
           </Link>
           <Link

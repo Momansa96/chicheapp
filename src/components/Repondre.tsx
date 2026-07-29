@@ -10,8 +10,10 @@ import {
 } from "react";
 
 import {
+  clearAnswered,
   readAnswered,
   readAnsweredOnServer,
+  readNom,
   subscribeAnswered,
   writeAnswered,
 } from "@/lib/answered";
@@ -103,10 +105,12 @@ export function Repondre({
     return () => clearInterval(id);
   }, [refresh, type.polling]);
 
-  async function repondre(answer: string) {
-    const trimmed = name.trim();
+  /** `nomForce` sert au changement d'avis, où le champ n'est plus à l'écran. */
+  async function repondre(answer: string, nomForce?: string) {
+    const trimmed = (nomForce ?? name).trim();
     if (!trimmed) {
-      setError("Ton prénom, juste pour qu'on sache qui relève.");
+      // Vu aussi par quelqu'un qui décline : ne pas parler de relever.
+      setError("Ton prénom, juste pour qu'on sache qui répond.");
       return;
     }
 
@@ -114,7 +118,7 @@ export function Repondre({
     setError(null);
     try {
       await submitResponse(supabase, slug, trimmed, answer);
-      writeAnswered(slug, answer);
+      writeAnswered(slug, answer, trimmed);
       setJustAnswered(true);
       await refresh();
     } catch (cause) {
@@ -123,6 +127,21 @@ export function Repondre({
     } finally {
       setPending(false);
     }
+  }
+
+  /**
+   * « Une autre fois » annonce un plus tard — l'écran doit donc pouvoir y
+   * revenir, sinon le mot ment. Le prénom a été mémorisé au moment du refus,
+   * donc ça tient en un tap même après rechargement ; s'il manque (stockage
+   * bloqué, navigation privée), on rend simplement la main au formulaire.
+   */
+  async function changerAvis() {
+    const connu = name.trim() || readNom(slug)?.trim();
+    if (connu) {
+      await repondre(ANSWER_YES, connu);
+      return;
+    }
+    clearAnswered(slug);
   }
 
   const chauds = chiche.responses.filter((r) => r.answer === ANSWER_YES);
@@ -157,7 +176,13 @@ export function Repondre({
       {clos ? (
         <p className="text-center text-muted">Ce chiche est clos.</p>
       ) : answered ? (
-        <Confirmation answer={answered} anime={justAnswered} />
+        <Confirmation
+          answer={answered}
+          anime={justAnswered}
+          pending={pending}
+          erreur={error}
+          onChangerAvis={changerAvis}
+        />
       ) : (
         <div className="flex flex-col gap-4">
           <label htmlFor="name" className="sr-only">
@@ -206,7 +231,19 @@ export function Repondre({
  * boucle de croissance du produit (§8), peu coûteuse parce que la création ne
  * demande pas de compte.
  */
-function Confirmation({ answer, anime }: { answer: string; anime: boolean }) {
+function Confirmation({
+  answer,
+  anime,
+  pending,
+  erreur,
+  onChangerAvis,
+}: {
+  answer: string;
+  anime: boolean;
+  pending: boolean;
+  erreur: string | null;
+  onChangerAvis: () => void;
+}) {
   const accepte = answer === ANSWER_YES;
 
   return (
@@ -218,10 +255,12 @@ function Confirmation({ answer, anime }: { answer: string; anime: boolean }) {
       className="flex flex-col items-center gap-5 text-center"
     >
       {/* Le clin d'œil est la récompense : on ne le fait pas à quelqu'un qui
-          vient de décliner. Un refus reçoit la silhouette nue, en sourdine. */}
+          vient de décliner. Un refus reçoit la mine déçue, en sourdine — mais
+          bien la mascotte, pas une silhouette éteinte : c'est encore le produit
+          qui parle, et il reste aimable. */}
       <PoisChiche
-        visage={accepte}
-        className={`h-20 w-20 ${accepte ? "text-chiche" : "text-border"} ${
+        humeur={accepte ? "clin" : "triste"}
+        className={`h-20 w-20 ${accepte ? "text-chiche" : "text-chiche/60"} ${
           anime ? "animate-pois-pop" : ""
         }`}
       />
@@ -233,6 +272,28 @@ function Confirmation({ answer, anime }: { answer: string; anime: boolean }) {
           ? "On prévient celui qui a lancé le chiche."
           : "Pas de souci — la porte reste ouverte."}
       </p>
+
+      {/* La porte, concrètement. Sans ce bouton la phrase au-dessus est fausse :
+          le drapeau localStorage remplaçait le formulaire définitivement, et
+          « une autre fois » valait « jamais ». Un accord, lui, ne se reprend
+          pas — c'est un engagement, pas un report. */}
+      {!accepte && (
+        <>
+          {erreur && (
+            <p role="alert" className="text-sm text-red-700 dark:text-red-400">
+              {erreur}
+            </p>
+          )}
+          <button
+            type="button"
+            disabled={pending}
+            onClick={onChangerAvis}
+            className="rounded-full bg-pois-fort px-6 py-3 font-semibold text-background transition active:scale-[0.98] disabled:opacity-40"
+          >
+            {pending ? "On note…" : "Finalement, chiche !"}
+          </button>
+        </>
+      )}
 
       <Link
         href="/"

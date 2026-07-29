@@ -66,7 +66,7 @@ export function InstallerApp() {
   return (
     <section className="flex flex-col gap-3 rounded-2xl border border-pois bg-surface px-4 py-4">
       <div className="flex items-center gap-3">
-        <PoisChiche className="h-8 w-8 shrink-0 text-pois" />
+        <PoisChiche className="h-8 w-8 shrink-0 text-chiche" />
         <p className="text-sm">
           <strong className="font-semibold">Installe Chiche</strong>{" "}
           <span className="text-muted">

@@ -15,6 +15,12 @@ export type Digest = {
   nb_releves: number;
   nb_total: number;
   noms: string[];
+  /**
+   * Prénoms de ceux qui ont décliné (migration 0008). Optionnel à dessein :
+   * la fonction se déploie indépendamment des migrations, et une version
+   * déployée avant le `db push` recevrait des lignes sans ce champ.
+   */
+  noms_autres?: string[];
 };
 
 export type Message = {
@@ -36,12 +42,16 @@ function listeDeNoms(noms: string[]): string {
 
 export function construireMessage(digest: Digest): Message {
   const { nb_releves, nb_total, noms, title, slug } = digest;
+  const autres = digest.noms_autres ?? [];
 
   const body =
     nb_releves === 0
-      ? nb_total === 1
-        ? "Quelqu'un a répondu — une autre fois."
-        : `${nb_total} personnes ont répondu — une autre fois.`
+      ? autres.length > 0
+        ? `${listeDeNoms(autres)} ${autres.length === 1 ? "répond" : "répondent"} — une autre fois.`
+        : // Repli tant que la migration 0008 n'est pas appliquée.
+          nb_total === 1
+          ? "Quelqu'un a répondu — une autre fois."
+          : `${nb_total} personnes ont répondu — une autre fois.`
       : nb_releves === 1
         ? `${listeDeNoms(noms)} relève ton chiche !`
         : `${listeDeNoms(noms)} relèvent ton chiche !`;
