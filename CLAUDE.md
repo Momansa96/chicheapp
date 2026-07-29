@@ -10,7 +10,7 @@ Next.js 16 (App Router, Turbopack) + TypeScript + Tailwind 4, déployé sur Verc
 
 | Étape | Code | Validation |
 |---|---|---|
-| 0 — Fondations | fait | **validée** (`npm run verify:etape-0`, 11/11 contre la vraie base) |
+| 0 — Fondations | fait | **validée** (`npm run verify:etape-0`, 14/14 contre la vraie base) |
 | 1 — Boucle verticale | fait | **validée** : aperçu WhatsApp sur mobile, et un tiers a répondu depuis son téléphone sans rien installer |
 | 2 — Compte & dashboard | fait | **reportée** — exige un SMTP maison, le plan gratuit Supabase ne permet pas de personnaliser les templates |
 | 3 — Shell PWA | fait | **validée** : installation, service worker, et `/c/*` jamais servi depuis le cache (compteur vivant sur téléphone) |
@@ -117,6 +117,8 @@ Ce ne sont pas les détails d'un framework, ce sont les contraintes qui font que
 4. **L'aperçu WhatsApp est une course.** Il se fabrique pendant que l'utilisateur tape son message et se perd s'il envoie avant qu'il soit prêt — or le §8 enchaîne création puis partage immédiat. D'où deux dispositifs qui n'ont l'air de rien : l'en-tête `s-maxage` sur `opengraph-image` (sans lui Satori recalcule l'image à chaque appel, 1 à 2 s) et les deux `fetch()` de préchauffage au montage de `Resultats.tsx`, qui lancent la génération pendant que l'utilisateur lit l'écran. **Ne pas les supprimer** : ils ressemblent à du code mort, ils sont la différence entre un aperçu et un lien nu. Mesuré en production : 1,7 s → 0,24 s.
 5. **Le slug est une frontière de sécurité**, pas un identifiant cosmétique : `nanoid(10)`.
 6. **Aucune policy RLS pour le rôle `anon`.** Une policy `SELECT` sur `challenges` pour `anon`, même en `using (true)`, expose tous les chiches de tous les utilisateurs via l'API Supabase. Tout accès public passe exclusivement par les fonctions `security definer` `get_challenge_by_slug()` et `submit_response()`, qui contrôlent les colonnes exposées. Toute nouvelle fonction `security definer` doit porter `set search_path = public`.
+
+   **Corollaire non évident : `revoke ... from public` ne ferme rien.** Supabase accorde `execute` sur les fonctions du schéma `public` à `anon` et `authenticated` **nominativement**, par privilèges par défaut — et révoquer `public` ne retire pas un grant nominatif. Une fonction interne reste donc appelable avec la clé anon, qui est publique par construction. `reclamer_digests` l'a été de l'étape 4 au 2026-07-29 : n'importe qui pouvait réclamer les digests de tous les utilisateurs, ce qui les marque notifiés sans rien envoyer et étouffe leurs notifications, tout en renvoyant `owner_id`, `slug`, `title` et les prénoms des répondants. Toute fonction non destinée au public doit être révoquée **nominativement sur `anon, authenticated`** (migration 0010), et `npm run verify:etape-0` le vérifie désormais.
 7. **Corollaire du point 6 :** `anon` ne peut pas s'abonner à Realtime. Le compteur live de la page publique se fait par refetch + polling (~5 s). Realtime n'existe que côté initiateur authentifié.
 8. **`owner_id` n'est jamais nul.** `signInAnonymously()` crée une vraie ligne `auth.users` ; la conversion en compte réel (OTP) conserve le même UUID, donc aucune migration de données. `owner_token` existe en plus pour franchir la frontière de stockage Safari ↔ PWA installée sur iOS.
 9. **Auth par OTP 6 chiffres, jamais magic link** : un lien cliqué dans un mail s'ouvre dans le navigateur par défaut, pas dans la PWA installée.

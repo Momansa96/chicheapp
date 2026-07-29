@@ -180,6 +180,39 @@ check(
       " (attendu si le client n'est pas derrière le proxy Supabase, ex. base locale)",
 );
 
+// --- Fonctions internes fermées à anon (migrations 0009 et 0010) ------------
+// `revoke ... from public` ne suffit pas : Supabase accorde `execute` à `anon`
+// nominativement, par privilèges par défaut. Une fonction interne reste donc
+// appelable avec la clé anon tant qu'on ne l'a pas révoquée nominativement.
+// `reclamer_digests` l'était, et l'appeler étouffe les notifications de tous
+// les utilisateurs tout en renvoyant leurs chiches. Ce contrôle est le filet.
+const interdites = [
+  // Fenêtres énormes : si le droit d'appel passait, aucun digest ne serait
+  // réclamé pour autant — on teste la porte, pas son effet.
+  ["reclamer_digests", { p_quiet: "999 hours", p_max_attente: "999 hours" }],
+  [
+    "enregistrer_abonnement_push",
+    { p_endpoint: `https://verif.chiche.invalid/${slug}`, p_p256dh: "x", p_auth: "y" },
+  ],
+  ["ip_demandeur", {}],
+];
+
+for (const [fn, args] of interdites) {
+  const { error } = await anon.rpc(fn, args);
+  // Une fonction absente rejette aussi, et son corps peut rejeter avant les
+  // droits : seul un refus de permission prouve que la porte est fermée.
+  const refusee = !!error && /permission denied/i.test(error.message);
+  check(
+    refusee,
+    `${fn} est fermée à anon`,
+    refusee
+      ? error.message
+      : error
+        ? `rejet mais PAS sur les droits : ${error.code} — ${error.message}`
+        : "APPEL ACCEPTÉ AVEC LA CLÉ ANON — fuite",
+  );
+}
+
 // --- Nettoyage --------------------------------------------------------------
 if (SERVICE) {
   const admin = createClient(URL, SERVICE, noSession);
