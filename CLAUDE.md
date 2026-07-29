@@ -12,9 +12,9 @@ Next.js 16 (App Router, Turbopack) + TypeScript + Tailwind 4, déployé sur Verc
 |---|---|---|
 | 0 — Fondations | fait | **validée** (`npm run verify:etape-0`, 11/11 contre la vraie base) |
 | 1 — Boucle verticale | fait | aperçu WhatsApp **confirmé sur mobile** ; reste « un ami répond depuis son téléphone » |
-| 2 — Compte & dashboard | fait | **jamais exercée** — dépend de `{{ .Token }}` dans les templates d'e-mail |
-| 3 — Shell PWA | fait | **jamais exercée** sur un vrai téléphone |
-| 4 — Push | fait | **non configurée** : ni clés VAPID, ni fonction déployée, ni cron |
+| 2 — Compte & dashboard | fait | **reportée** — exige un SMTP maison, le plan gratuit Supabase ne permet pas de personnaliser les templates |
+| 3 — Shell PWA | fait | installation et service worker **confirmés** (le push en dépend) ; reste à vérifier que `/c/*` n'est jamais servi depuis le cache |
+| 4 — Push | fait | **validée de bout en bout** : abonnement, drainage par cron, notification reçue sur téléphone |
 | 5 — Type 1-to-1 | fait | vue passer en production |
 | 6 — Polish | fait | — |
 
