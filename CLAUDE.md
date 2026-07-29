@@ -55,6 +55,8 @@ select status_code, left(content, 200), created
 from net._http_response order by created desc limit 10;
 ```
 
+**Le job doit porter `timeout_milliseconds := 30000`.** Le défaut de `pg_net` est de 1000 ms, or l'Edge Function importe `web-push` et `supabase-js` depuis npm : un démarrage à froid dépasse la seconde, et une invocation sur deux expirait. Deux conséquences, et la seconde est la grave. D'abord `net._http_response` — l'outil de diagnostic désigné juste au-dessus — perdait une réponse sur deux, en n'enregistrant qu'un `status_code` nul et un `error_msg` de timeout. Ensuite `reclamer_digests()` marque les lignes notifiées **avant** les envois : si l'isolat est interrompu à la déconnexion du client, les réponses sont réclamées et les notifications ne partent jamais, sans laisser de trace. Symptôme trompeur : `notified_at` renseigné à la seconde près après un cron dont la réponse est nulle.
+
 Pour vérifier que le drainage tourne sans se mentir : créer une réponse, attendre plus de 3 minutes (fenêtre de silence) **plus** un cycle de cron, puis appeler la fonction **une seule fois**. `digests: 0` prouve que le cron a réclamé avant vous. Appeler plus tôt, ou en boucle, réclame soi-même et fabrique un faux succès.
 
 ## Ajouter un type de chiche
