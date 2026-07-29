@@ -52,6 +52,26 @@ function svg(taille, couverture) {
   );
 }
 
+/**
+ * Badge de notification Android — une silhouette, sur fond TRANSPARENT.
+ *
+ * Android ne lit que le canal alpha du badge : tout pixel opaque devient blanc.
+ * Réutiliser l'icône ordinaire, dont la tuile crème est pleine, produisait donc
+ * un carré blanc dans la barre d'état. Ni couleur, ni visage, ni tuile : à la
+ * taille où il s'affiche (~24 dp), seule la forme se lit.
+ */
+function svgBadge(taille) {
+  const echelle = (taille * 0.92) / 64;
+  const marge = (taille - 64 * echelle) / 2;
+  return Buffer.from(
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${taille}" height="${taille}" viewBox="0 0 ${taille} ${taille}">
+       <g transform="translate(${marge},${marge}) scale(${echelle})">
+         <path d="${CORPS}" fill="#ffffff"/>
+       </g>
+     </svg>`,
+  );
+}
+
 const cibles = [
   ["public/icons/icon-192.png", 192, 0.8],
   ["public/icons/icon-512.png", 512, 0.8],
@@ -68,3 +88,6 @@ for (const [chemin, taille, couverture] of cibles) {
   await sharp(svg(taille, couverture)).png().toFile(chemin);
   console.log(`✓ ${chemin} (${taille}px)`);
 }
+
+await sharp(svgBadge(96)).png().toFile("public/icons/badge-96.png");
+console.log("✓ public/icons/badge-96.png (96px, silhouette sur transparent)");

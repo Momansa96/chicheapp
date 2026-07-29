@@ -104,7 +104,13 @@ export function Resultats({
         href="/app"
         className="rounded-full border border-pois-fort px-6 py-3 text-center font-semibold text-pois-fort transition hover:bg-pois-fort hover:text-background"
       >
-        Être prévenu quand quelqu&apos;un relève
+        {/* « une fois pour tous tes chiches » n'est pas un détail de style :
+            l'abonnement push vaut pour l'appareil, jamais pour un chiche. Cet
+            écran suit chaque création, et sans cette précision il donne à
+            croire qu'il faut réactiver les alertes à chaque fois. Il ne peut
+            pas afficher l'état réel — il est hors session, donc aveugle à
+            `push_subscriptions`. */}
+        Être prévenu — une fois pour tous tes chiches
       </Link>
     </main>
   );

@@ -100,7 +100,10 @@ self.addEventListener("push", (event) => {
     self.registration.showNotification(charge.title ?? "Chiche", {
       body: charge.body ?? "",
       icon: "/icons/icon-192.png",
-      badge: "/icons/icon-192.png",
+      // Le badge n'est PAS l'icône : Android n'en lit que le canal alpha et
+      // peint tout pixel opaque en blanc. Avec `icon-192.png` et sa tuile
+      // crème pleine, la barre d'état affichait un carré blanc.
+      badge: "/icons/badge-96.png",
       tag: charge.url ?? "chiche",
       renotify: true,
       data: { url: charge.url ?? "/app" },
