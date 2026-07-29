@@ -46,6 +46,15 @@ Le batching n'est pas une optimisation, c'est une exigence du plan : 15 réponse
 
 Mise en service (côté dashboard, hors code) : `npm run vapid` pour générer les clés, `NEXT_PUBLIC_VAPID_PUBLIC_KEY` dans l'app, `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` / `VAPID_SUBJECT` en secrets d'Edge Function, puis planifier la fonction chaque minute. Changer les clés VAPID invalide tous les abonnements existants.
 
+**Le job cron doit porter un en-tête `Authorization: Bearer <service_role>`.** Sans lui l'Edge Function répond `401` et aucune notification ne part — alors que l'onglet Jobs affiche « Succeeded » à chaque exécution. Ce statut ne décrit que le `select net.http_post(...)`, et `pg_net` étant asynchrone, il rend la main en quelques millisecondes sans attendre la réponse. Une durée de 2 à 16 ms est justement le signe qu'aucun appel HTTP n'a été attendu. Les vraies réponses sont dans `net._http_response` :
+
+```sql
+select status_code, left(content, 200), created
+from net._http_response order by created desc limit 10;
+```
+
+Pour vérifier que le drainage tourne sans se mentir : créer une réponse, attendre plus de 3 minutes (fenêtre de silence) **plus** un cycle de cron, puis appeler la fonction **une seule fois**. `digests: 0` prouve que le cron a réclamé avant vous. Appeler plus tôt, ou en boucle, réclame soi-même et fabrique un faux succès.
+
 ## Ajouter un type de chiche
 
 `src/lib/types-chiche.ts` rassemble tout ce qui distingue un type d'un autre : libellés, et trois drapeaux de comportement (`nominatif`, `preuveSociale`, `polling`). Un nouveau type se déclare là, plus une migration étendant le `check` de `challenges.type` et une valeur dans `ChicheType`. Ne toucher aux composants que si le type demande une interaction réellement nouvelle — un sondage de créneaux aura besoin de plus que deux boutons, un « chiche ouvert » n'est qu'un jeu de libellés. Le modèle de données ne bouge pas : `answer` est du texte libre.
