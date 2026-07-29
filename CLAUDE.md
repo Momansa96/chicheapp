@@ -44,6 +44,8 @@ Le batching n'est pas une optimisation, c'est une exigence du plan : 15 réponse
 
 `supabase/functions/envoyer-digests/message.ts` construit le message ; `index.ts` l'envoie. Garder cette séparation : elle rend le digest testable sans réseau et survivrait à l'ajout d'un canal.
 
+**`Notification.permission` ne dit pas si l'abonnement existe côté serveur.** La permission vit sur l'appareil, la ligne `push_subscriptions` est indexée sur `user_id` : les deux divergent dès que l'identité anonyme change, que l'Edge Function purge l'abonnement sur un 404/410, ou qu'une écriture échoue. `ActiverNotifications` s'est longtemps fié à la permission seule — il affichait « Notifications activées » à un utilisateur qui ne recevrait jamais rien, et ne réaffichait jamais son bouton. Le symptôme est un silence complet, sans erreur ni trace : l'Edge Function fait `continue` quand elle ne trouve aucun abonnement. D'où la réconciliation au montage, contre `enregistrer_abonnement_push`. **Diagnostic** : comparer `challenges.owner_id` et `push_subscriptions.user_id` ; deux identités différentes expliquent tout.
+
 Mise en service (côté dashboard, hors code) : `npm run vapid` pour générer les clés, `NEXT_PUBLIC_VAPID_PUBLIC_KEY` dans l'app, `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` / `VAPID_SUBJECT` en secrets d'Edge Function, puis planifier la fonction chaque minute. Changer les clés VAPID invalide tous les abonnements existants.
 
 **Le job cron doit porter un en-tête `Authorization: Bearer <service_role>`.** Sans lui l'Edge Function répond `401` et aucune notification ne part — alors que l'onglet Jobs affiche « Succeeded » à chaque exécution. Ce statut ne décrit que le `select net.http_post(...)`, et `pg_net` étant asynchrone, il rend la main en quelques millisecondes sans attendre la réponse. Une durée de 2 à 16 ms est justement le signe qu'aucun appel HTTP n'a été attendu. Les vraies réponses sont dans `net._http_response` :
@@ -88,7 +90,9 @@ Les migrations sont dans `supabase/migrations/`, numérotées et à appliquer da
 
 Prérequis côté Supabase : activer « Anonymous sign-ins » (Authentication > Sign In / Providers), sans quoi `signInAnonymously()` échoue et aucun chiche ne peut être créé.
 
-Il y a **trois** portes `security definer`, pas deux : `get_challenge_by_slug` et `submit_response` (§7) pour le répondant, plus `get_results_by_token` (migration 0004) pour l'écran de résultats hors session. Cette troisième n'est pas dans le plan — elle découle du §8 étape 5, que les policies RLS ne peuvent pas servir puisqu'elles exigent un `auth.uid()` justement absent dans ce cas.
+Il y a **quatre** portes `security definer`, pas deux : `get_challenge_by_slug` et `submit_response` (§7) pour le répondant, plus `get_results_by_token` (migration 0004) pour l'écran de résultats hors session. Cette troisième n'est pas dans le plan — elle découle du §8 étape 5, que les policies RLS ne peuvent pas servir puisqu'elles exigent un `auth.uid()` justement absent dans ce cas.
+
+La quatrième, `enregistrer_abonnement_push` (migration 0009), est la seule ouverte à `authenticated` et non à `anon`. Elle existe parce que `push_subscriptions.endpoint` est unique alors que la policy est en `using (user_id = auth.uid())` : quand l'identité anonyme change, le nouvel utilisateur retombe sur la ligne de l'ancien, invisible sous RLS, et l'`upsert` échoue en **42501** — vérifié contre la vraie base. Un `endpoint` identifie un appareil, pas une personne ; qui tient la session sur cet appareil reprend la ligne.
 
 ## Ce qu'est le produit
 
