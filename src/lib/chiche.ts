@@ -50,6 +50,18 @@ export const ANSWER_YES = "chiche";
 export const ANSWER_LATER = "une_autre_fois";
 
 /**
+ * Palette d'emojis et limites de saisie.
+ *
+ * Ici et non dans le formulaire de création : l'écran de modification écrit
+ * les mêmes colonnes. Deux jeux d'emojis ou deux longueurs maximales
+ * divergentes ne se verraient qu'au moment où quelqu'un corrige une faute de
+ * frappe — c'est-à-dire jamais en test.
+ */
+export const EMOJIS = ["🫘", "🍻", "🎬", "🏔️", "🍕", "🎉", "☕", "🏃"];
+export const MAX_TITLE = 140;
+export const MAX_DESTINATAIRE = 40;
+
+/**
  * Le slug est une frontière de sécurité, pas un identifiant cosmétique (§5) :
  * il est la seule chose qui protège l'accès à un chiche. 10 caractères
  * nanoid ≈ 64 bits d'entropie — ne pas raccourcir.
@@ -138,6 +150,32 @@ export async function definirStatut(
   const { data, error } = await supabase
     .from("challenges")
     .update({ status })
+    .eq("slug", slug)
+    .select("slug");
+  if (error) throw error;
+  garantirLigneTouchee(data);
+}
+
+/**
+ * Corrige le titre et l'emoji d'un chiche déjà lancé.
+ *
+ * `config` est écrite en entier, jamais fusionnée côté base : un `update`
+ * jsonb remplace la valeur, donc l'appelant doit fournir la config complète
+ * sous peine de perdre `destinataire` au passage.
+ *
+ * Ce que ça ne rattrape pas : l'aperçu déjà parti dans une conversation.
+ * WhatsApp met en cache par URL, et notre image OG porte un `s-maxage` de dix
+ * minutes — le lien déjà envoyé garde donc l'ancien titre. La correction vaut
+ * pour la page et pour les partages suivants.
+ */
+export async function modifierChiche(
+  supabase: SupabaseClient,
+  slug: string,
+  champs: { title: string; config: ChicheConfig },
+): Promise<void> {
+  const { data, error } = await supabase
+    .from("challenges")
+    .update({ title: champs.title.trim(), config: champs.config })
     .eq("slug", slug)
     .select("slug");
   if (error) throw error;

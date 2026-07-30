@@ -4,8 +4,13 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-import { supprimerChiche, type ChicheStatus } from "@/lib/chiche";
+import {
+  supprimerChiche,
+  type ChicheConfig,
+  type ChicheStatus,
+} from "@/lib/chiche";
 import { createClient } from "@/lib/supabase/client";
+import { destinataireDe, emojiDe } from "@/lib/types-chiche";
 
 import { demandeConfirmation, MenuChiche } from "./MenuChiche";
 import { PoisChiche } from "./PoisChiche";
@@ -22,8 +27,8 @@ import { PoisChiche } from "./PoisChiche";
 export type ChicheListe = {
   slug: string;
   titre: string;
-  emoji: string;
-  destinataire?: string;
+  /** Brute, et non l'emoji déjà extrait : la modification la réécrit en entier. */
+  config: ChicheConfig;
   dateLabel: string;
   url: string;
   status: ChicheStatus;
@@ -189,6 +194,17 @@ export function ListeChiches({ chiches: initial }: { chiches: ChicheListe[] }) {
   const enCours = visibles.filter((c) => c.status !== "closed");
   const termines = visibles.filter((c) => c.status === "closed");
 
+  function appliquerModification(
+    chiche: ChicheListe,
+    titre: string,
+    config: ChicheConfig,
+  ) {
+    setChiches((prev) =>
+      prev.map((c) => (c.slug === chiche.slug ? { ...c, titre, config } : c)),
+    );
+    setToast({ texte: "Chiche modifié" });
+  }
+
   /** Le filet dépend de ce qu'on perd — voir `demandeConfirmation`. */
   function supprimer(chiche: ChicheListe) {
     if (demandeConfirmation(chiche.reponses)) void supprimerMaintenant(chiche);
@@ -203,7 +219,12 @@ export function ListeChiches({ chiches: initial }: { chiches: ChicheListe[] }) {
         // Rien de clos : pas de sections, pas de titre. La très grande majorité
         // des tableaux de bord est dans ce cas, et deux en-têtes pour un seul
         // groupe seraient du décor.
-        <Groupe liste={enCours} surStatut={changerStatut} surSuppression={supprimer} />
+        <Groupe
+          liste={enCours}
+          surStatut={changerStatut}
+          surModification={appliquerModification}
+          surSuppression={supprimer}
+        />
       ) : (
         <div className="flex flex-col gap-6">
           {enCours.length > 0 && (
@@ -214,6 +235,7 @@ export function ListeChiches({ chiches: initial }: { chiches: ChicheListe[] }) {
               <Groupe
                 liste={enCours}
                 surStatut={changerStatut}
+                surModification={appliquerModification}
                 surSuppression={supprimer}
               />
             </section>
@@ -246,6 +268,7 @@ export function ListeChiches({ chiches: initial }: { chiches: ChicheListe[] }) {
               <Groupe
                 liste={termines}
                 surStatut={changerStatut}
+                surModification={appliquerModification}
                 surSuppression={supprimer}
               />
             </div>
@@ -280,10 +303,12 @@ export function ListeChiches({ chiches: initial }: { chiches: ChicheListe[] }) {
 function Groupe({
   liste,
   surStatut,
+  surModification,
   surSuppression,
 }: {
   liste: ChicheListe[];
   surStatut: (chiche: ChicheListe, status: ChicheStatus) => void;
+  surModification: (chiche: ChicheListe, titre: string, config: ChicheConfig) => void;
   surSuppression: (chiche: ChicheListe) => void;
 }) {
   return (
@@ -293,6 +318,7 @@ function Groupe({
           key={chiche.slug}
           chiche={chiche}
           surStatut={(status) => surStatut(chiche, status)}
+          surModification={(titre, config) => surModification(chiche, titre, config)}
           surSuppression={() => surSuppression(chiche)}
         />
       ))}
@@ -303,10 +329,12 @@ function Groupe({
 function Ligne({
   chiche,
   surStatut,
+  surModification,
   surSuppression,
 }: {
   chiche: ChicheListe;
   surStatut: (status: ChicheStatus) => void;
+  surModification: (titre: string, config: ChicheConfig) => void;
   surSuppression: () => void;
 }) {
   return (
@@ -316,7 +344,7 @@ function Ligne({
         className="flex min-w-0 flex-1 items-center gap-4 px-4 py-4"
       >
         <span className="text-2xl" role="img" aria-hidden="true">
-          {chiche.emoji}
+          {emojiDe(chiche.config)}
         </span>
         <span className="flex min-w-0 flex-1 flex-col">
           <span
@@ -325,7 +353,9 @@ function Ligne({
             {chiche.titre}
           </span>
           <span className="text-xs text-muted">
-            {chiche.destinataire ? `Pour ${chiche.destinataire} · ` : ""}
+            {destinataireDe(chiche.config)
+              ? `Pour ${destinataireDe(chiche.config)} · `
+              : ""}
             {chiche.dateLabel}
             {/* Le « clos » reste sur la ligne : les sections ne se voient plus
                 une fois le groupe replié, et un chiche partagé peut se relire
@@ -355,11 +385,12 @@ function Ligne({
       <MenuChiche
         slug={chiche.slug}
         titre={chiche.titre}
-        emoji={chiche.emoji}
+        config={chiche.config}
         url={chiche.url}
         status={chiche.status}
         nbReponses={chiche.reponses}
         surStatut={surStatut}
+        surModification={surModification}
         surSuppression={surSuppression}
       />
     </li>

@@ -9,7 +9,6 @@ import { ANSWER_YES, type ChicheConfig, type ChicheStatus } from "@/lib/chiche";
 import { ancienneté } from "@/lib/format";
 import { chicheUrl } from "@/lib/site";
 import { createClient } from "@/lib/supabase/server";
-import { destinataireDe, emojiDe } from "@/lib/types-chiche";
 
 export const dynamic = "force-dynamic";
 
@@ -95,8 +94,9 @@ async function chargerChiches(
   return lignes.map(({ chiche: c, activite }) => ({
     slug: c.slug,
     titre: c.title,
-    emoji: emojiDe(c.config),
-    destinataire: destinataireDe(c.config),
+    // Brute : l'emoji et le destinataire s'en extraient à l'affichage, et la
+    // modification doit pouvoir la réécrire sans en perdre une clé.
+    config: c.config ?? {},
     // La date de l'activité, pas celle de la création : c'est elle qui donne
     // l'ordre de la liste, l'afficher est ce qui rend cet ordre lisible.
     dateLabel: ancienneté(activite, maintenant),

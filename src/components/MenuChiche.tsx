@@ -2,8 +2,16 @@
 
 import { useMemo, useRef, useState } from "react";
 
-import { definirStatut, type ChicheStatus } from "@/lib/chiche";
+import {
+  definirStatut,
+  EMOJIS,
+  MAX_TITLE,
+  modifierChiche,
+  type ChicheConfig,
+  type ChicheStatus,
+} from "@/lib/chiche";
 import { createClient } from "@/lib/supabase/client";
+import { emojiDe } from "@/lib/types-chiche";
 
 /**
  * Un chiche qui a déjà des réponses mérite une confirmation explicite ; un
@@ -22,50 +30,62 @@ export function demandeConfirmation(nbReponses: number): boolean {
 type Props = {
   slug: string;
   titre: string;
-  emoji: string;
+  config: ChicheConfig;
   /** Calculée côté serveur : `chicheUrl()` lit des variables absentes du bundle. */
   url: string;
   status: ChicheStatus;
   nbReponses: number;
   /** Remonte le nouveau statut pour que la ligne se mette à jour sans recharger. */
   surStatut?: (status: ChicheStatus) => void;
+  /** Idem après une correction du titre ou de l'emoji. */
+  surModification?: (titre: string, config: ChicheConfig) => void;
   /** L'utilisateur a tranché : au parent d'exécuter, avec ou sans filet. */
   surSuppression: () => void;
 };
 
 /**
- * Menu d'actions d'un chiche : partager, clore, supprimer.
+ * Menu d'actions d'un chiche : partager, modifier, clore, supprimer.
  *
  * Le geste est un bouton « ⋯ » et non un balayage. Le balayage est invisible
  * tant qu'on ne le connaît pas, et sur une liste qui défile il produit des
  * faux positifs — deux défauts qu'un utilisateur ne signale jamais, il cesse
  * simplement d'utiliser la fonction.
  *
- * Une seule `<dialog>` pour les deux vues : `showModal()` donne le piège au
+ * Une seule `<dialog>` pour les trois vues : `showModal()` donne le piège au
  * clavier et la fermeture par Échap sans code, mais empiler deux dialogues
  * modaux reste hasardeux selon les navigateurs.
  */
 export function MenuChiche({
   slug,
   titre,
-  emoji,
+  config,
   url,
   status,
   nbReponses,
   surStatut,
+  surModification,
   surSuppression,
 }: Props) {
   const supabase = useMemo(() => createClient(), []);
   const dialogue = useRef<HTMLDialogElement>(null);
-  const [vue, setVue] = useState<"actions" | "confirmation">("actions");
+  const [vue, setVue] = useState<"actions" | "confirmation" | "edition">("actions");
   const [pending, setPending] = useState(false);
   const [erreur, setErreur] = useState<string | null>(null);
 
+  // Brouillon de la vue d'édition, remis à la valeur en base à chaque
+  // ouverture : un formulaire qui garde une saisie abandonnée la ferait
+  // réapparaître au prochain « Modifier », sans qu'on comprenne d'où elle sort.
+  const [titreEdit, setTitreEdit] = useState(titre);
+  const [emojiEdit, setEmojiEdit] = useState(() => emojiDe(config));
+
   const clos = status === "closed";
+  const emoji = emojiDe(config);
 
   function ouvrir() {
     setVue("actions");
     setErreur(null);
+    setTitreEdit(titre);
+    setEmojiEdit(emoji);
     dialogue.current?.showModal();
   }
 
@@ -98,6 +118,31 @@ export function MenuChiche({
     try {
       await definirStatut(supabase, slug, cible);
       surStatut?.(cible);
+      fermer();
+    } catch (cause) {
+      console.error(cause);
+      setErreur("Ça n'est pas passé. Réessaie dans un instant.");
+    } finally {
+      setPending(false);
+    }
+  }
+
+  async function enregistrer() {
+    const titreNet = titreEdit.trim();
+    if (!titreNet) {
+      setErreur("Un chiche sans question, ça ne se relève pas.");
+      return;
+    }
+
+    // La config est réécrite en entier : `destinataire` doit donc être reporté,
+    // sinon corriger l'emoji d'un 1-to-1 effacerait le prénom du destinataire.
+    const configCible: ChicheConfig = { ...config, emoji: emojiEdit };
+
+    setPending(true);
+    setErreur(null);
+    try {
+      await modifierChiche(supabase, slug, { title: titreNet, config: configCible });
+      surModification?.(titreNet, configCible);
       fermer();
     } catch (cause) {
       console.error(cause);
@@ -145,7 +190,10 @@ export function MenuChiche({
         className="fixed inset-0 m-0 h-full max-h-none w-full max-w-none bg-transparent p-0 text-foreground backdrop:bg-black/50"
       >
         <div className="flex h-full items-end justify-center sm:items-center">
-          <div className="animate-pois-rise w-full max-w-md rounded-t-3xl bg-surface p-5 pb-8 sm:rounded-3xl sm:pb-5">
+          {/* `max-h-full` + défilement : la vue d'édition est bien plus haute
+              que le menu, et sur un petit écran clavier ouvert le panneau
+              dépasserait sans qu'on puisse atteindre « Enregistrer ». */}
+          <div className="animate-pois-rise max-h-full w-full max-w-md overflow-y-auto rounded-t-3xl bg-surface p-5 pb-8 sm:rounded-3xl sm:pb-5">
             <header className="mb-4 flex items-center gap-3 border-b border-border/40 pb-4">
               <span className="text-2xl" role="img" aria-hidden="true">
                 {emoji}
@@ -165,6 +213,10 @@ export function MenuChiche({
                   Renvoyer le lien à ceux qui n&apos;ont pas répondu.
                 </Action>
 
+                <Action titre="Modifier" onClick={() => setVue("edition")}>
+                  Corriger la question ou changer l&apos;emoji.
+                </Action>
+
                 <Action
                   titre={clos ? "Rouvrir le chiche" : "Clore le chiche"}
                   onClick={basculerStatut}
@@ -178,6 +230,70 @@ export function MenuChiche({
                 <Action titre="Supprimer" onClick={supprimer} danger>
                   Le lien déjà partagé ne fonctionnera plus.
                 </Action>
+              </div>
+            ) : vue === "edition" ? (
+              <div className="flex flex-col gap-4">
+                <div className="flex flex-col gap-2">
+                  <label htmlFor={`titre-${slug}`} className="text-sm font-medium">
+                    Ton chiche
+                  </label>
+                  <textarea
+                    id={`titre-${slug}`}
+                    value={titreEdit}
+                    onChange={(e) => setTitreEdit(e.target.value.slice(0, MAX_TITLE))}
+                    rows={3}
+                    autoFocus
+                    className="w-full resize-none rounded-2xl border border-border bg-background p-4 outline-none focus:border-pois-fort"
+                  />
+                  <span className="self-end text-xs text-muted">
+                    {titreEdit.length}/{MAX_TITLE}
+                  </span>
+                </div>
+
+                <fieldset className="flex flex-col gap-2">
+                  <legend className="mb-2 text-sm font-medium">Une touche perso</legend>
+                  <div className="flex flex-wrap gap-2">
+                    {EMOJIS.map((option) => (
+                      <button
+                        key={option}
+                        type="button"
+                        onClick={() => setEmojiEdit(option)}
+                        aria-pressed={emojiEdit === option}
+                        className={`h-11 w-11 rounded-full text-xl transition ${
+                          emojiEdit === option
+                            ? "bg-pois ring-2 ring-pois-fort"
+                            : "border border-border bg-background hover:border-pois"
+                        }`}
+                      >
+                        {option}
+                      </button>
+                    ))}
+                  </div>
+                </fieldset>
+
+                {/* Dit avant l'enregistrement ce que la correction ne rattrape
+                    pas : les crawlers d'aperçu mettent en cache par URL, et le
+                    message déjà envoyé garde son ancien titre. */}
+                <p className="text-xs text-muted">
+                  Le lien déjà partagé garde l&apos;aperçu envoyé — la correction
+                  vaut pour la page et pour les prochains partages.
+                </p>
+
+                <button
+                  type="button"
+                  onClick={enregistrer}
+                  disabled={pending || !titreEdit.trim()}
+                  className="rounded-full bg-pois-fort px-6 py-3.5 font-semibold text-background transition active:scale-[0.98] disabled:opacity-40"
+                >
+                  {pending ? "On enregistre…" : "Enregistrer"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setVue("actions")}
+                  className="rounded-full px-6 py-2 text-sm text-muted"
+                >
+                  Annuler
+                </button>
               </div>
             ) : (
               <div className="flex flex-col gap-4">

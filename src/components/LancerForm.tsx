@@ -3,14 +3,15 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
-import { createChiche, type ChicheType } from "@/lib/chiche";
+import {
+  createChiche,
+  EMOJIS,
+  MAX_DESTINATAIRE,
+  MAX_TITLE,
+  type ChicheType,
+} from "@/lib/chiche";
 import { createClient } from "@/lib/supabase/client";
 import { descripteur, ORDRE_TYPES } from "@/lib/types-chiche";
-
-const EMOJIS = ["🫘", "🍻", "🎬", "🏔️", "🍕", "🎉", "☕", "🏃"];
-
-const MAX_TITLE = 140;
-const MAX_DESTINATAIRE = 40;
 
 export function LancerForm() {
   const router = useRouter();
