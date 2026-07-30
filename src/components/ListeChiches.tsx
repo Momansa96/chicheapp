@@ -175,83 +175,82 @@ export function ListeChiches({ chiches: initial }: { chiches: ChicheListe[] }) {
     return () => clearTimeout(id);
   }, [toast]);
 
+  /** Clore fait sortir la ligne de « En cours » : sans un mot, elle a disparu. */
+  function changerStatut(chiche: ChicheListe, status: ChicheStatus) {
+    setChiches((prev) =>
+      prev.map((c) => (c.slug === chiche.slug ? { ...c, status } : c)),
+    );
+    setToast({
+      texte: status === "closed" ? "Chiche clos" : "Chiche rouvert",
+    });
+  }
+
   const visibles = chiches.filter((c) => !masques.includes(c.slug));
+  const enCours = visibles.filter((c) => c.status !== "closed");
+  const termines = visibles.filter((c) => c.status === "closed");
+
+  /** Le filet dépend de ce qu'on perd — voir `demandeConfirmation`. */
+  function supprimer(chiche: ChicheListe) {
+    if (demandeConfirmation(chiche.reponses)) void supprimerMaintenant(chiche);
+    else supprimerAvecFilet(chiche);
+  }
 
   return (
     <>
       {visibles.length === 0 ? (
         <AucunChiche />
+      ) : termines.length === 0 ? (
+        // Rien de clos : pas de sections, pas de titre. La très grande majorité
+        // des tableaux de bord est dans ce cas, et deux en-têtes pour un seul
+        // groupe seraient du décor.
+        <Groupe liste={enCours} surStatut={changerStatut} surSuppression={supprimer} />
       ) : (
-        <ul className="flex flex-col gap-3">
-          {visibles.map((chiche) => (
-            <li
-              key={chiche.slug}
-              className="flex items-center rounded-2xl bg-surface pr-1 transition hover:border-pois"
-            >
-              <Link
-                href={`/app/c/${chiche.slug}`}
-                className="flex min-w-0 flex-1 items-center gap-4 px-4 py-4"
-              >
-                <span className="text-2xl" role="img" aria-hidden="true">
-                  {chiche.emoji}
-                </span>
-                <span className="flex min-w-0 flex-1 flex-col">
-                  <span
-                    className={`truncate ${
-                      chiche.nonLus > 0 ? "font-bold" : "font-medium"
-                    }`}
-                  >
-                    {chiche.titre}
-                  </span>
-                  <span className="text-xs text-muted">
-                    {chiche.destinataire ? `Pour ${chiche.destinataire} · ` : ""}
-                    {chiche.dateLabel}
-                    {chiche.status === "closed" && " · clos"}
-                  </span>
-                </span>
-
-                {/* Le nombre seul est ambigu — « 3 » sur quoi ? — et la
-                    pastille ne dit rien à l'oreille. Le visuel est donc masqué
-                    aux lecteurs d'écran, qui reçoivent la phrase entière. */}
-                <span className="sr-only">{resume(chiche)}</span>
-                <span
-                  aria-hidden="true"
-                  className="flex shrink-0 items-center gap-2"
-                >
-                  {chiche.nonLus > 0 && (
-                    <span className="h-2.5 w-2.5 rounded-full bg-pois-fort" />
-                  )}
-                  <span
-                    className={`text-sm font-semibold ${
-                      chiche.nonLus > 0 ? "text-pois-fort" : "text-muted"
-                    }`}
-                  >
-                    {chiche.releves}
-                  </span>
-                </span>
-              </Link>
-
-              <MenuChiche
-                slug={chiche.slug}
-                titre={chiche.titre}
-                emoji={chiche.emoji}
-                url={chiche.url}
-                status={chiche.status}
-                nbReponses={chiche.reponses}
-                surStatut={(status) =>
-                  setChiches((prev) =>
-                    prev.map((c) => (c.slug === chiche.slug ? { ...c, status } : c)),
-                  )
-                }
-                surSuppression={() =>
-                  demandeConfirmation(chiche.reponses)
-                    ? void supprimerMaintenant(chiche)
-                    : supprimerAvecFilet(chiche)
-                }
+        <div className="flex flex-col gap-6">
+          {enCours.length > 0 && (
+            <section className="flex flex-col gap-3">
+              <h2 className="text-sm font-semibold uppercase tracking-wide text-muted">
+                En cours
+              </h2>
+              <Groupe
+                liste={enCours}
+                surStatut={changerStatut}
+                surSuppression={supprimer}
               />
-            </li>
-          ))}
-        </ul>
+            </section>
+          )}
+
+          {/* `<details>` natif : le pliage, le clavier et l'état déplié annoncé
+              aux lecteurs d'écran sont gratuits, et un groupe replié n'a besoin
+              d'aucun état React. */}
+          <details className="group flex flex-col gap-3">
+            <summary className="flex cursor-pointer list-none items-center gap-2 text-sm font-semibold uppercase tracking-wide text-muted [&::-webkit-details-marker]:hidden">
+              {/* Sans chevron, un titre replié ne se lit pas comme cliquable —
+                  et le groupe entier passe pour une liste vide. */}
+              <svg
+                viewBox="0 0 12 12"
+                className="h-3 w-3 transition-transform group-open:rotate-90"
+                aria-hidden="true"
+              >
+                <path
+                  d="M4 2l4 4-4 4"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </svg>
+              Terminés ({termines.length})
+            </summary>
+            <div className="pt-3">
+              <Groupe
+                liste={termines}
+                surStatut={changerStatut}
+                surSuppression={supprimer}
+              />
+            </div>
+          </details>
+        </div>
       )}
 
       {toast && (
@@ -275,6 +274,95 @@ export function ListeChiches({ chiches: initial }: { chiches: ChicheListe[] }) {
         </div>
       )}
     </>
+  );
+}
+
+function Groupe({
+  liste,
+  surStatut,
+  surSuppression,
+}: {
+  liste: ChicheListe[];
+  surStatut: (chiche: ChicheListe, status: ChicheStatus) => void;
+  surSuppression: (chiche: ChicheListe) => void;
+}) {
+  return (
+    <ul className="flex flex-col gap-3">
+      {liste.map((chiche) => (
+        <Ligne
+          key={chiche.slug}
+          chiche={chiche}
+          surStatut={(status) => surStatut(chiche, status)}
+          surSuppression={() => surSuppression(chiche)}
+        />
+      ))}
+    </ul>
+  );
+}
+
+function Ligne({
+  chiche,
+  surStatut,
+  surSuppression,
+}: {
+  chiche: ChicheListe;
+  surStatut: (status: ChicheStatus) => void;
+  surSuppression: () => void;
+}) {
+  return (
+    <li className="flex items-center rounded-2xl bg-surface pr-1 transition hover:border-pois">
+      <Link
+        href={`/app/c/${chiche.slug}`}
+        className="flex min-w-0 flex-1 items-center gap-4 px-4 py-4"
+      >
+        <span className="text-2xl" role="img" aria-hidden="true">
+          {chiche.emoji}
+        </span>
+        <span className="flex min-w-0 flex-1 flex-col">
+          <span
+            className={`truncate ${chiche.nonLus > 0 ? "font-bold" : "font-medium"}`}
+          >
+            {chiche.titre}
+          </span>
+          <span className="text-xs text-muted">
+            {chiche.destinataire ? `Pour ${chiche.destinataire} · ` : ""}
+            {chiche.dateLabel}
+            {/* Le « clos » reste sur la ligne : les sections ne se voient plus
+                une fois le groupe replié, et un chiche partagé peut se relire
+                hors de sa section. */}
+            {chiche.status === "closed" && " · clos"}
+          </span>
+        </span>
+
+        {/* Le nombre seul est ambigu — « 3 » sur quoi ? — et la pastille ne dit
+            rien à l'oreille. Le visuel est donc masqué aux lecteurs d'écran,
+            qui reçoivent la phrase entière. */}
+        <span className="sr-only">{resume(chiche)}</span>
+        <span aria-hidden="true" className="flex shrink-0 items-center gap-2">
+          {chiche.nonLus > 0 && (
+            <span className="h-2.5 w-2.5 rounded-full bg-pois-fort" />
+          )}
+          <span
+            className={`text-sm font-semibold ${
+              chiche.nonLus > 0 ? "text-pois-fort" : "text-muted"
+            }`}
+          >
+            {chiche.releves}
+          </span>
+        </span>
+      </Link>
+
+      <MenuChiche
+        slug={chiche.slug}
+        titre={chiche.titre}
+        emoji={chiche.emoji}
+        url={chiche.url}
+        status={chiche.status}
+        nbReponses={chiche.reponses}
+        surStatut={surStatut}
+        surSuppression={surSuppression}
+      />
+    </li>
   );
 }
 
