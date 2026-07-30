@@ -5,13 +5,15 @@ import { useMemo, useRef, useState } from "react";
 import {
   definirStatut,
   EMOJIS,
+  MAX_DESTINATAIRE,
   MAX_TITLE,
   modifierChiche,
   type ChicheConfig,
   type ChicheStatus,
+  type ChicheType,
 } from "@/lib/chiche";
 import { createClient } from "@/lib/supabase/client";
-import { emojiDe } from "@/lib/types-chiche";
+import { descripteur, destinataireDe, emojiDe } from "@/lib/types-chiche";
 
 /**
  * Un chiche qui a déjà des réponses mérite une confirmation explicite ; un
@@ -30,6 +32,7 @@ export function demandeConfirmation(nbReponses: number): boolean {
 type Props = {
   slug: string;
   titre: string;
+  type: ChicheType;
   config: ChicheConfig;
   /** Calculée côté serveur : `chicheUrl()` lit des variables absentes du bundle. */
   url: string;
@@ -58,6 +61,7 @@ type Props = {
 export function MenuChiche({
   slug,
   titre,
+  type,
   config,
   url,
   status,
@@ -78,15 +82,21 @@ export function MenuChiche({
   // réapparaître au prochain « Modifier », sans qu'on comprenne d'où elle sort.
   const [titreEdit, setTitreEdit] = useState(titre);
   const [emojiEdit, setEmojiEdit] = useState(() => emojiDe(config));
+  const [destinataireEdit, setDestinataireEdit] = useState(
+    () => destinataireDe(config) ?? "",
+  );
 
   const clos = status === "closed";
   const emoji = emojiDe(config);
+  /** Un chiche adressé à quelqu'un : son prénom fait partie de ce qu'on corrige. */
+  const nominatif = descripteur(type).nominatif;
 
   function ouvrir() {
     setVue("actions");
     setErreur(null);
     setTitreEdit(titre);
     setEmojiEdit(emoji);
+    setDestinataireEdit(destinataireDe(config) ?? "");
     dialogue.current?.showModal();
   }
 
@@ -135,9 +145,19 @@ export function MenuChiche({
       return;
     }
 
-    // La config est réécrite en entier : `destinataire` doit donc être reporté,
-    // sinon corriger l'emoji d'un 1-to-1 effacerait le prénom du destinataire.
-    const configCible: ChicheConfig = { ...config, emoji: emojiEdit };
+    const quiNet = destinataireEdit.trim();
+    if (nominatif && !quiNet) {
+      setErreur("Sans prénom, on ne sait plus à qui ce chiche s'adresse.");
+      return;
+    }
+
+    // La config est réécrite en entier, jamais fusionnée en base : toute clé
+    // absente d'ici serait perdue.
+    const configCible: ChicheConfig = {
+      ...config,
+      emoji: emojiEdit,
+      ...(nominatif ? { destinataire: quiNet } : {}),
+    };
 
     setPending(true);
     setErreur(null);
@@ -224,7 +244,9 @@ export function MenuChiche({
                 </Action>
 
                 <Action titre="Modifier" onClick={() => setVue("edition")}>
-                  Corriger la question ou changer l&apos;emoji.
+                  {nominatif
+                    ? "Corriger le prénom, la question ou l'emoji."
+                    : "Corriger la question ou changer l'emoji."}
                 </Action>
 
                 <Action
@@ -255,6 +277,31 @@ export function MenuChiche({
               </div>
             ) : vue === "edition" ? (
               <div className="flex flex-col gap-4">
+                {/* Le prénom d'abord : c'est lui qu'on lit en haut de la page
+                    du répondant, dans l'aperçu WhatsApp, et c'est sous lui que
+                    sa réponse s'enregistre — le champ est prérempli chez lui.
+                    Une coquille ici coûte plus cher que dans le titre. */}
+                {nominatif && (
+                  <div className="flex flex-col gap-2">
+                    <label
+                      htmlFor={`destinataire-${slug}`}
+                      className="text-sm font-medium"
+                    >
+                      Son prénom
+                    </label>
+                    <input
+                      id={`destinataire-${slug}`}
+                      value={destinataireEdit}
+                      onChange={(e) =>
+                        setDestinataireEdit(e.target.value.slice(0, MAX_DESTINATAIRE))
+                      }
+                      placeholder="Marie"
+                      autoComplete="off"
+                      className="w-full rounded-2xl border border-border bg-background px-4 py-3 outline-none placeholder:text-muted focus:border-pois-fort"
+                    />
+                  </div>
+                )}
+
                 <div className="flex flex-col gap-2">
                   <label htmlFor={`titre-${slug}`} className="text-sm font-medium">
                     Ton chiche
@@ -304,7 +351,11 @@ export function MenuChiche({
                 <button
                   type="button"
                   onClick={enregistrer}
-                  disabled={pending || !titreEdit.trim()}
+                  disabled={
+                    pending ||
+                    !titreEdit.trim() ||
+                    (nominatif && !destinataireEdit.trim())
+                  }
                   className="rounded-full bg-pois-fort px-6 py-3.5 font-semibold text-background transition active:scale-[0.98] disabled:opacity-40"
                 >
                   {pending ? "On enregistre…" : "Enregistrer"}

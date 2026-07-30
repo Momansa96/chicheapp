@@ -8,6 +8,7 @@ import {
   supprimerChiche,
   type ChicheConfig,
   type ChicheStatus,
+  type ChicheType,
 } from "@/lib/chiche";
 import { createClient } from "@/lib/supabase/client";
 import { destinataireDe, emojiDe } from "@/lib/types-chiche";
@@ -27,6 +28,8 @@ import { PoisChiche } from "./PoisChiche";
 export type ChicheListe = {
   slug: string;
   titre: string;
+  /** Décide des champs offerts à la modification — voir `types-chiche.ts`. */
+  type: ChicheType;
   /** Brute, et non l'emoji déjà extrait : la modification la réécrit en entier. */
   config: ChicheConfig;
   dateLabel: string;
@@ -385,6 +388,7 @@ function Ligne({
       <MenuChiche
         slug={chiche.slug}
         titre={chiche.titre}
+        type={chiche.type}
         config={chiche.config}
         url={chiche.url}
         status={chiche.status}

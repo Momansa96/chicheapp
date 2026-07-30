@@ -5,7 +5,12 @@ import { ActiverNotifications } from "@/components/ActiverNotifications";
 import { InstallerApp } from "@/components/InstallerApp";
 import { ListeChiches, type ChicheListe } from "@/components/ListeChiches";
 import { PoisChiche } from "@/components/PoisChiche";
-import { ANSWER_YES, type ChicheConfig, type ChicheStatus } from "@/lib/chiche";
+import {
+  ANSWER_YES,
+  type ChicheConfig,
+  type ChicheStatus,
+  type ChicheType,
+} from "@/lib/chiche";
 import { ancienneté } from "@/lib/format";
 import { chicheUrl } from "@/lib/site";
 import { createClient } from "@/lib/supabase/server";
@@ -20,6 +25,7 @@ export const metadata: Metadata = {
 type ChicheRow = {
   slug: string;
   title: string;
+  type: ChicheType;
   config: ChicheConfig | null;
   status: ChicheStatus;
   created_at: string;
@@ -72,7 +78,7 @@ async function chargerChiches(
   const { data } = await supabase
     .from("challenges")
     .select(
-      "slug, title, config, status, created_at, seen_at, responses(answer, created_at)",
+      "slug, title, type, config, status, created_at, seen_at, responses(answer, created_at)",
     )
     // Tri de repli seulement : l'ordre réel est celui de la dernière activité,
     // que SQL ne saurait donner sans agréger les réponses. `sort` est stable,
@@ -94,6 +100,10 @@ async function chargerChiches(
   return lignes.map(({ chiche: c, activite }) => ({
     slug: c.slug,
     titre: c.title,
+    // Le type décide si la modification propose le prénom du destinataire :
+    // c'est `types-chiche.ts` qui sait ce qui distingue un type d'un autre,
+    // pas la présence de la clé dans `config`.
+    type: c.type,
     // Brute : l'emoji et le destinataire s'en extraient à l'affichage, et la
     // modification doit pouvoir la réécrire sans en perdre une clé.
     config: c.config ?? {},
