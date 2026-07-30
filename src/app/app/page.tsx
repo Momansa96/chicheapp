@@ -23,13 +23,29 @@ type ChicheRow = {
   config: ChicheConfig | null;
   status: ChicheStatus;
   created_at: string;
-  responses: { answer: string }[];
+  seen_at: string | null;
+  responses: { answer: string; created_at: string }[];
 };
 
 const dateCourte = new Intl.DateTimeFormat("fr-FR", {
   day: "numeric",
   month: "short",
 });
+
+/**
+ * Réponses arrivées depuis la dernière consultation du chiche (migration 0012).
+ *
+ * Un refus est une nouvelle comme une autre : on compte les réponses, pas les
+ * relevés. `seen_at` nul vaut « jamais ouvert », donc tout est nouveau.
+ * Comparaison sur des dates et non sur les chaînes ISO : Postgres tronque les
+ * zéros de fin des fractions de seconde, et comparer « .78 » à « .789 » de
+ * tête est le genre de raisonnement qu'on ne veut pas relire dans six mois.
+ */
+function nouvelles(chiche: ChicheRow): number {
+  if (!chiche.seen_at) return chiche.responses.length;
+  const vu = Date.parse(chiche.seen_at);
+  return chiche.responses.filter((r) => Date.parse(r.created_at) > vu).length;
+}
 
 export default async function MesChiches() {
   const supabase = await createClient();
@@ -43,7 +59,9 @@ export default async function MesChiches() {
   // owner_id = auth.uid(), inutile de le répéter ici.
   const { data } = await supabase
     .from("challenges")
-    .select("slug, title, config, status, created_at, responses(answer)")
+    .select(
+      "slug, title, config, status, created_at, seen_at, responses(answer, created_at)",
+    )
     .order("created_at", { ascending: false });
 
   // La liste est interactive (menu d'actions, suppression avec annulation),
@@ -59,6 +77,7 @@ export default async function MesChiches() {
     status: c.status,
     releves: c.responses.filter((r) => r.answer === ANSWER_YES).length,
     reponses: c.responses.length,
+    nonLus: nouvelles(c),
   }));
 
   return (

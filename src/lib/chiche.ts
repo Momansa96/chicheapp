@@ -145,6 +145,26 @@ export async function definirStatut(
 }
 
 /**
+ * Marque un chiche comme vu à l'instant par son initiateur (migration 0012).
+ *
+ * Alimente la pastille de non-lu du tableau de bord. Appelée depuis l'écran de
+ * détail, seul endroit où l'on sait que l'initiateur regarde vraiment ses
+ * réponses — le tableau de bord, lui, ne montre qu'un compteur.
+ */
+export async function marquerVu(
+  supabase: SupabaseClient,
+  slug: string,
+): Promise<void> {
+  const { data, error } = await supabase
+    .from("challenges")
+    .update({ seen_at: new Date().toISOString() })
+    .eq("slug", slug)
+    .select("slug");
+  if (error) throw error;
+  garantirLigneTouchee(data);
+}
+
+/**
  * Supprime un chiche, et ses réponses par cascade (migration 0001).
  *
  * Geste destructif et non réversible : le lien déjà partagé devient mort.

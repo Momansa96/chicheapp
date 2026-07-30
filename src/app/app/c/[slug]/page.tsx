@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
+import { MarquerVu } from "@/components/MarquerVu";
 import { PartagerBouton } from "@/components/PartagerBouton";
 import { SuiviRealtime } from "@/components/SuiviRealtime";
 import type { ChicheConfig, ChicheType, OwnerResponse } from "@/lib/chiche";
@@ -59,6 +60,9 @@ export default async function DetailChiche({ params }: Props) {
 
   return (
     <main className="mx-auto flex w-full max-w-md flex-1 flex-col gap-7 px-5 py-8">
+      {/* Éteint la pastille de non-lu du tableau de bord. N'affiche rien. */}
+      <MarquerVu slug={slug} />
+
       <header className="flex flex-col items-center gap-3 text-center">
         <span className="text-4xl" role="img" aria-hidden="true">
           {emojiDe(chiche.config)}

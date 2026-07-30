@@ -1,0 +1,26 @@
+-- Dernière consultation d'un chiche par son initiateur.
+--
+-- Sert la pastille de non-lu du tableau de bord : est nouvelle toute réponse
+-- arrivée après `seen_at`. Sans elle, une liste de vingt chiches ne dit pas où
+-- il s'est passé quelque chose, et il faut les ouvrir un par un.
+--
+-- Ne PAS réutiliser `responses.notified_at` pour ça, malgré la tentation : il
+-- dit que le digest est parti, pas que quelqu'un l'a lu. La pastille
+-- s'éteindrait à l'envoi de la notification — c'est-à-dire pile au moment où
+-- elle devrait s'allumer. Les deux dates répondent à deux questions
+-- différentes et doivent le rester.
+--
+-- En base et non en localStorage : le stockage de Safari et celui de la PWA
+-- installée sont disjoints sur iOS (§9), et l'initiateur peut consulter depuis
+-- un autre appareil. `owner_id` survit à la conversion du compte anonyme, donc
+-- la date le suit.
+--
+-- Nulle par défaut, y compris sur les chiches existants : tout ce qui est
+-- arrivé avant est donc considéré comme non lu. C'est le bon défaut — la
+-- première ouverture éteint la pastille, alors que l'inverse masquerait des
+-- réponses jamais vues.
+alter table challenges add column seen_at timestamptz;
+
+-- Aucune policy à ajouter : « owner updates own challenges » (migration 0002)
+-- couvre déjà l'écriture, et les fonctions publiques construisent leur JSON
+-- colonne par colonne — `seen_at` ne fuit donc nulle part.

@@ -29,7 +29,32 @@ export type ChicheListe = {
   status: ChicheStatus;
   releves: number;
   reponses: number;
+  /** Réponses arrivées depuis la dernière ouverture du chiche. */
+  nonLus: number;
 };
+
+/**
+ * Ce que la ligne dit vraiment, pour les lecteurs d'écran.
+ *
+ * Le visuel se résume à un nombre et un point coloré : annoncés tels quels,
+ * ils ne veulent rien dire. La pastille surtout — un point sans texte est
+ * strictement invisible à l'oreille.
+ */
+function resume(chiche: ChicheListe): string {
+  const releves =
+    chiche.releves === 0
+      ? "personne n'a relevé"
+      : chiche.releves === 1
+        ? "1 personne a relevé"
+        : `${chiche.releves} personnes ont relevé`;
+
+  if (chiche.nonLus === 0) return releves;
+  // Pas « dont » : les non-lus comptent aussi les refus, ils ne sont pas un
+  // sous-ensemble des relevés.
+  return `${releves}, ${
+    chiche.nonLus === 1 ? "1 nouvelle réponse" : `${chiche.nonLus} nouvelles réponses`
+  }`;
+}
 
 /** Fenêtre d'annulation. Assez pour lire le message, assez court pour ne pas traîner. */
 const DELAI_ANNULATION = 5000;
@@ -171,15 +196,38 @@ export function ListeChiches({ chiches: initial }: { chiches: ChicheListe[] }) {
                   {chiche.emoji}
                 </span>
                 <span className="flex min-w-0 flex-1 flex-col">
-                  <span className="truncate font-medium">{chiche.titre}</span>
+                  <span
+                    className={`truncate ${
+                      chiche.nonLus > 0 ? "font-bold" : "font-medium"
+                    }`}
+                  >
+                    {chiche.titre}
+                  </span>
                   <span className="text-xs text-muted">
                     {chiche.destinataire ? `Pour ${chiche.destinataire} · ` : ""}
                     {chiche.dateLabel}
                     {chiche.status === "closed" && " · clos"}
                   </span>
                 </span>
-                <span className="shrink-0 text-sm font-semibold text-pois-fort">
-                  {chiche.releves}
+
+                {/* Le nombre seul est ambigu — « 3 » sur quoi ? — et la
+                    pastille ne dit rien à l'oreille. Le visuel est donc masqué
+                    aux lecteurs d'écran, qui reçoivent la phrase entière. */}
+                <span className="sr-only">{resume(chiche)}</span>
+                <span
+                  aria-hidden="true"
+                  className="flex shrink-0 items-center gap-2"
+                >
+                  {chiche.nonLus > 0 && (
+                    <span className="h-2.5 w-2.5 rounded-full bg-pois-fort" />
+                  )}
+                  <span
+                    className={`text-sm font-semibold ${
+                      chiche.nonLus > 0 ? "text-pois-fort" : "text-muted"
+                    }`}
+                  >
+                    {chiche.releves}
+                  </span>
                 </span>
               </Link>
 
