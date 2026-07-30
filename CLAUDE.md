@@ -96,6 +96,18 @@ Il y a **quatre** portes `security definer`, pas deux : `get_challenge_by_slug` 
 
 La quatrième, `enregistrer_abonnement_push` (migration 0009), est la seule ouverte à `authenticated` et non à `anon`. Elle existe parce que `push_subscriptions.endpoint` est unique alors que la policy est en `using (user_id = auth.uid())` : quand l'identité anonyme change, le nouvel utilisateur retombe sur la ligne de l'ancien, invisible sous RLS, et l'`upsert` échoue en **42501** — vérifié contre la vraie base. Un `endpoint` identifie un appareil, pas une personne ; qui tient la session sur cet appareil reprend la ligne.
 
+## Clore et supprimer — deux gestes, jamais un seul
+
+`status = 'closed'` et la suppression répondent à deux situations différentes, et l'interface doit continuer d'offrir les deux.
+
+**Clore laisse le lien vivant.** `get_challenge_by_slug` ne filtre **pas** sur le statut — seul `submit_response` refuse d'écrire sur un chiche clos ou expiré. Le répondant qui rouvre la conversation lit donc « Ce chiche est clos » au lieu de tomber sur une page d'erreur. Ne pas ajouter ce filtre à la lecture « par symétrie » : ce serait rendre un lien déjà partagé indistinguable d'un lien mort.
+
+**Supprimer tue le lien** (policy `delete`, migration 0011). Réservé au ménage : passé une vingtaine de chiches le tableau de bord n'est plus consultable.
+
+**Piège structurel : une écriture refusée par RLS ne lève aucune erreur.** Elle touche zéro ligne et rend un succès. Une policy manquante ou une ligne qui ne vous appartient pas se manifeste alors par un chiche qui disparaît de l'écran puis réapparaît au rechargement, sans trace ni message. D'où le `.select()` de contrôle sur chaque écriture de `src/lib/chiche.ts` (`garantirLigneTouchee`) — **le garder sur toute nouvelle écriture**. Corollaire côté test : on vérifie la survie de la ligne, jamais le retour de l'appel (c'est ce que fait la 15e vérification de `verify:etape-0`).
+
+Côté interface, la confirmation est asymétrique et c'est délibéré : un chiche sans réponse est supprimé tout de suite avec une annulation de 5 s, un chiche avec réponses passe par un dialogue explicite puis part immédiatement. Confirmer systématiquement entraîne à valider sans lire ; et différer *après* une confirmation explicite est pire que ne rien différer, parce qu'on ferme l'app juste après et que le chiche reviendrait. La suppression différée est donc vidée au passage en arrière-plan et à la navigation — un `setTimeout` meurt avec l'onglet.
+
 ## Ce qu'est le produit
 
 PWA mobile-first : un initiateur crée un « chiche » (question/invitation), le partage via WhatsApp/Instagram, et voit les réponses arriver. **Le répondant ne crée jamais de compte.**

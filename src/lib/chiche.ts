@@ -119,6 +119,64 @@ export async function createChiche(
   throw new Error("Impossible de générer un slug unique");
 }
 
+/**
+ * Clôt ou rouvre un chiche.
+ *
+ * Clore n'est pas supprimer : le lien reste vivant. `get_challenge_by_slug` ne
+ * filtre pas sur le statut, seul `submit_response` refuse d'écrire sur un
+ * chiche clos (§7) — le répondant qui rouvre la conversation lit donc « Ce
+ * chiche est clos » au lieu de tomber sur une page d'erreur.
+ *
+ * Passe par un update direct : la policy « owner updates own challenges »
+ * (migration 0002) contrôle déjà `owner_id = auth.uid()`.
+ */
+export async function definirStatut(
+  supabase: SupabaseClient,
+  slug: string,
+  status: ChicheStatus,
+): Promise<void> {
+  const { data, error } = await supabase
+    .from("challenges")
+    .update({ status })
+    .eq("slug", slug)
+    .select("slug");
+  if (error) throw error;
+  garantirLigneTouchee(data);
+}
+
+/**
+ * Supprime un chiche, et ses réponses par cascade (migration 0001).
+ *
+ * Geste destructif et non réversible : le lien déjà partagé devient mort.
+ * L'interface ne l'offre donc jamais sans filet — voir `ListeChiches`.
+ */
+export async function supprimerChiche(
+  supabase: SupabaseClient,
+  slug: string,
+): Promise<void> {
+  const { data, error } = await supabase
+    .from("challenges")
+    .delete()
+    .eq("slug", slug)
+    .select("slug");
+  if (error) throw error;
+  garantirLigneTouchee(data);
+}
+
+/**
+ * Une écriture que RLS refuse ne lève AUCUNE erreur : elle ne touche zéro
+ * ligne et rend un succès. Sans ce garde, une policy manquante — `delete`
+ * l'était jusqu'à la migration 0011 — se manifeste par un chiche qui disparaît
+ * de l'écran puis réapparaît au rechargement, sans trace ni message. D'où le
+ * `.select()` sur chaque écriture : il transforme le silence en erreur, que
+ * l'interface peut alors annoncer et défaire.
+ */
+function garantirLigneTouchee(data: unknown[] | null): void {
+  if (!data || data.length === 0) {
+    throw new Error("Écriture refusée : aucune ligne touchée");
+  }
+}
+
 /** Résultats pour l'initiateur hors session — voir migration 0004. */
 export async function getResultsByToken(
   supabase: SupabaseClient,

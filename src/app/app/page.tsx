@@ -3,9 +3,12 @@ import Link from "next/link";
 
 import { ActiverNotifications } from "@/components/ActiverNotifications";
 import { InstallerApp } from "@/components/InstallerApp";
+import { ListeChiches, type ChicheListe } from "@/components/ListeChiches";
 import { PoisChiche } from "@/components/PoisChiche";
 import { ANSWER_YES, type ChicheConfig, type ChicheStatus } from "@/lib/chiche";
+import { chicheUrl } from "@/lib/site";
 import { createClient } from "@/lib/supabase/server";
+import { destinataireDe, emojiDe } from "@/lib/types-chiche";
 
 export const dynamic = "force-dynamic";
 
@@ -43,7 +46,20 @@ export default async function MesChiches() {
     .select("slug, title, config, status, created_at, responses(answer)")
     .order("created_at", { ascending: false });
 
-  const chiches = (data ?? []) as ChicheRow[];
+  // La liste est interactive (menu d'actions, suppression avec annulation),
+  // donc cliente — mais la date et l'URL restent calculées ici : voir le
+  // commentaire de `ChicheListe`.
+  const chiches: ChicheListe[] = ((data ?? []) as ChicheRow[]).map((c) => ({
+    slug: c.slug,
+    titre: c.title,
+    emoji: emojiDe(c.config),
+    destinataire: destinataireDe(c.config),
+    dateLabel: dateCourte.format(new Date(c.created_at)),
+    url: chicheUrl(c.slug),
+    status: c.status,
+    releves: c.responses.filter((r) => r.answer === ANSWER_YES).length,
+    reponses: c.responses.length,
+  }));
 
   return (
     <main className="mx-auto flex w-full max-w-md flex-1 flex-col gap-6 px-5 py-8">
@@ -73,43 +89,7 @@ export default async function MesChiches() {
         </Link>
       )}
 
-      {chiches.length === 0 ? (
-        <AucunChiche />
-      ) : (
-        <ul className="flex flex-col gap-3">
-          {chiches.map((chiche) => {
-            const relevés = chiche.responses.filter(
-              (r) => r.answer === ANSWER_YES,
-            ).length;
-
-            return (
-              <li key={chiche.slug}>
-                <Link
-                  href={`/app/c/${chiche.slug}`}
-                  className="flex items-center gap-4 rounded-2xl bg-surface px-4 py-4 transition hover:border-pois"
-                >
-                  <span className="text-2xl" role="img" aria-hidden="true">
-                    {chiche.config?.emoji ?? "🫘"}
-                  </span>
-                  <span className="flex min-w-0 flex-1 flex-col">
-                    <span className="truncate font-medium">{chiche.title}</span>
-                    <span className="text-xs text-muted">
-                      {chiche.config?.destinataire
-                        ? `Pour ${chiche.config.destinataire} · `
-                        : ""}
-                      {dateCourte.format(new Date(chiche.created_at))}
-                      {chiche.status === "closed" && " · clos"}
-                    </span>
-                  </span>
-                  <span className="shrink-0 text-sm font-semibold text-pois-fort">
-                    {relevés}
-                  </span>
-                </Link>
-              </li>
-            );
-          })}
-        </ul>
-      )}
+      <ListeChiches chiches={chiches} />
 
       <Link
         href="/app/compte"
@@ -118,21 +98,6 @@ export default async function MesChiches() {
         {user.is_anonymous ? "Créer mon compte" : "Mon compte"}
       </Link>
     </main>
-  );
-}
-
-function AucunChiche() {
-  return (
-    <div className="flex flex-col items-center gap-4 rounded-2xl bg-surface px-4 py-12 text-center">
-      <PoisChiche className="h-16 w-16 text-chiche/45" />
-      <p className="text-sm text-muted">Tu n&apos;as pas encore lancé de chiche.</p>
-      <Link
-        href="/"
-        className="rounded-full bg-pois-fort px-6 py-3 font-semibold text-background"
-      >
-        Lance ton premier chiche
-      </Link>
-    </div>
   );
 }
 

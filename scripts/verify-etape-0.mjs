@@ -116,6 +116,30 @@ check(
   leakRErr ? `erreur : ${leakRErr.message}` : `${leakR?.length ?? "?"} ligne(s)`,
 );
 
+// La migration 0011 ouvre `delete` sur `challenges` — le premier verbe
+// destructif du schéma. Il vise `authenticated`, donc c'est un autre compte
+// connecté qui doit être testé, pas `anon` (qui n'a aucune policy).
+//
+// Et surtout : un delete refusé par RLS ne lève AUCUNE erreur, il touche zéro
+// ligne et rend un succès. La vérification porte donc sur la survie de la
+// ligne, jamais sur le retour de l'appel.
+const autre = createClient(URL, ANON, noSession);
+const { error: autreSignInErr } = await autre.auth.signInAnonymously();
+if (autreSignInErr) {
+  console.error(`✗ Seconde session anonyme impossible : ${autreSignInErr.message}`);
+  process.exit(1);
+}
+await autre.from("challenges").delete().eq("slug", slug);
+const { data: survivant } = await owner
+  .from("challenges")
+  .select("slug")
+  .eq("slug", slug);
+check(
+  Array.isArray(survivant) && survivant.length === 1,
+  "un autre utilisateur authentifié ne peut pas supprimer ce chiche",
+  `${survivant?.length ?? "?"} ligne(s) après la tentative`,
+);
+
 const { data: read, error: readErr } = await anon.rpc("get_challenge_by_slug", {
   p_slug: slug,
 });
