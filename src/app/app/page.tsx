@@ -172,8 +172,10 @@ function AucuneSession() {
         Lance un chiche, ou connecte-toi pour retrouver ceux que tu as déjà lancés.
       </p>
       <div className="mt-2 flex flex-col gap-3">
+        {/* Cet écran est justement celui de la PWA fraîchement installée : le
+            sortir vers `/` la ferait basculer dans le navigateur. */}
         <Link
-          href="/"
+          href="/app/lancer"
           className="rounded-full bg-pois-fort px-6 py-3 font-semibold text-background"
         >
           Lance un chiche

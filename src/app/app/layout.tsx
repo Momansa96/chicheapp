@@ -37,8 +37,11 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
             <PoisChiche className="h-6 w-6 text-chiche" />
             Chiche
           </Link>
+          {/* `/app/lancer` et non `/` : la landing est hors du `scope` du
+              manifest, et l'app installée en sortirait vers le navigateur —
+              barre d'URL comprise — pour le geste central du produit. */}
           <Link
-            href="/"
+            href="/app/lancer"
             className="rounded-full bg-pois-fort px-4 py-2 text-sm font-semibold text-background"
           >
             Lancer un chiche

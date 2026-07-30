@@ -402,8 +402,9 @@ function AucunChiche() {
     <div className="flex flex-col items-center gap-4 rounded-2xl bg-surface px-4 py-12 text-center">
       <PoisChiche className="h-16 w-16 text-chiche/45" />
       <p className="text-sm text-muted">Tu n&apos;as pas encore lancé de chiche.</p>
+      {/* Dans le shell : `/app/lancer`, pas la landing, qui est hors scope. */}
       <Link
-        href="/"
+        href="/app/lancer"
         className="rounded-full bg-pois-fort px-6 py-3 font-semibold text-background"
       >
         Lance ton premier chiche

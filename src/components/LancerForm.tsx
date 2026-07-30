@@ -13,7 +13,24 @@ import {
 import { createClient } from "@/lib/supabase/client";
 import { descripteur, ORDRE_TYPES } from "@/lib/types-chiche";
 
-export function LancerForm() {
+/**
+ * Où atterrir après la création.
+ *
+ * `publique` mène à `/r/[slug]?t=…`, le seul écran de résultats qui fonctionne
+ * sans session — c'est ce qu'il faut à un visiteur de la landing, dont la
+ * session anonyme vit dans un navigateur qu'il peut refermer.
+ *
+ * `app` mène à `/app/c/[slug]`, qui montre la même chose mais reste dans le
+ * `scope` du manifest. Depuis l'app installée, `/r/` ferait sortir vers le
+ * navigateur juste après la création — barre d'URL comprise.
+ */
+type Destination = "publique" | "app";
+
+export function LancerForm({
+  destination = "publique",
+}: {
+  destination?: Destination;
+}) {
   const router = useRouter();
   const [title, setTitle] = useState("");
   const [type, setType] = useState<ChicheType>("group");
@@ -42,7 +59,9 @@ export function LancerForm() {
           ...(desc.nominatif ? { destinataire: destinataire.trim() } : {}),
         },
       });
-      router.push(`/r/${slug}?t=${ownerToken}`);
+      router.push(
+        destination === "app" ? `/app/c/${slug}` : `/r/${slug}?t=${ownerToken}`,
+      );
     } catch (cause) {
       console.error(cause);
       setError("Le chiche n'a pas pu être lancé. Réessaie dans un instant.");
