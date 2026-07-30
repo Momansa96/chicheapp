@@ -68,6 +68,7 @@ export function MenuChiche({
 }: Props) {
   const supabase = useMemo(() => createClient(), []);
   const dialogue = useRef<HTMLDialogElement>(null);
+  const panneau = useRef<HTMLDivElement>(null);
   const [vue, setVue] = useState<"actions" | "confirmation" | "edition">("actions");
   const [pending, setPending] = useState(false);
   const [erreur, setErreur] = useState<string | null>(null);
@@ -182,10 +183,16 @@ export function MenuChiche({
           setVue("actions");
           setErreur(null);
         }}
-        // Le clic hors du panneau vise l'élément `dialog` lui-même : c'est le
-        // seul moyen d'obtenir une fermeture au tap sur le fond.
+        /**
+         * Fermeture au tap sur le fond.
+         *
+         * Le test porte sur le panneau, pas sur l'élément `dialog` : celui-ci
+         * occupe tout l'écran, mais la `div` de centrage aussi, et c'est elle
+         * que le tap atteint. Comparer la cible au `dialog` ne se vérifiait
+         * donc jamais, et la feuille n'avait aucune sortie au doigt.
+         */
         onClick={(e) => {
-          if (e.target === dialogue.current) fermer();
+          if (!panneau.current?.contains(e.target as Node)) fermer();
         }}
         className="fixed inset-0 m-0 h-full max-h-none w-full max-w-none bg-transparent p-0 text-foreground backdrop:bg-black/50"
       >
@@ -193,7 +200,10 @@ export function MenuChiche({
           {/* `max-h-full` + défilement : la vue d'édition est bien plus haute
               que le menu, et sur un petit écran clavier ouvert le panneau
               dépasserait sans qu'on puisse atteindre « Enregistrer ». */}
-          <div className="animate-pois-rise max-h-full w-full max-w-md overflow-y-auto rounded-t-3xl bg-surface p-5 pb-8 sm:rounded-3xl sm:pb-5">
+          <div
+            ref={panneau}
+            className="animate-pois-rise max-h-full w-full max-w-md overflow-y-auto rounded-t-3xl bg-surface p-5 pb-8 sm:rounded-3xl sm:pb-5"
+          >
             <header className="mb-4 flex items-center gap-3 border-b border-border/40 pb-4">
               <span className="text-2xl" role="img" aria-hidden="true">
                 {emoji}
@@ -230,6 +240,18 @@ export function MenuChiche({
                 <Action titre="Supprimer" onClick={supprimer} danger>
                   Le lien déjà partagé ne fonctionnera plus.
                 </Action>
+
+                {/* Une sortie visible, en plus du tap sur le fond. Sur mobile
+                    il n'y a pas de touche Échap, et un fond cliquable ne
+                    s'apprend pas — sans ce bouton, la seule façon de refermer
+                    la feuille est de choisir une action. */}
+                <button
+                  type="button"
+                  onClick={fermer}
+                  className="mt-3 rounded-full border border-border px-6 py-3 text-sm font-semibold text-muted transition active:scale-[0.98]"
+                >
+                  Fermer
+                </button>
               </div>
             ) : vue === "edition" ? (
               <div className="flex flex-col gap-4">
