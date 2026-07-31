@@ -13,6 +13,7 @@ import {
 } from "@/lib/chiche";
 import { ancienneté } from "@/lib/format";
 import { chicheUrl } from "@/lib/site";
+import { estAdmin } from "@/lib/stats";
 import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
@@ -126,7 +127,10 @@ export default async function MesChiches() {
 
   if (!user) return <AucuneSession />;
 
-  const chiches = await chargerChiches(supabase);
+  const [chiches, admin] = await Promise.all([
+    chargerChiches(supabase),
+    estAdmin(supabase),
+  ]);
 
   return (
     <main className="mx-auto flex w-full max-w-md flex-1 flex-col gap-6 px-5 py-8">
@@ -158,12 +162,27 @@ export default async function MesChiches() {
 
       <ListeChiches chiches={chiches} />
 
-      <Link
-        href="/app/compte"
-        className="text-center text-sm text-muted underline-offset-4 hover:underline"
-      >
-        {user.is_anonymous ? "Créer mon compte" : "Mon compte"}
-      </Link>
+      <div className="flex flex-col items-center gap-2">
+        <Link
+          href="/app/compte"
+          className="text-sm text-muted underline-offset-4 hover:underline"
+        >
+          {user.is_anonymous ? "Créer mon compte" : "Mon compte"}
+        </Link>
+
+        {/* Écran de fondateur, chiffres globaux : il n'a rien à faire sous les
+            yeux d'un utilisateur ordinaire. Cacher le lien n'est pas la
+            sécurité — celle-ci est dans le corps de `stats_globales()`
+            (migration 0013), qui refuse quiconque n'est pas dans `admins`. */}
+        {admin && (
+          <Link
+            href="/app/stats"
+            className="text-sm text-muted underline-offset-4 hover:underline"
+          >
+            Statistiques
+          </Link>
+        )}
+      </div>
     </main>
   );
 }

@@ -10,7 +10,7 @@ Next.js 16 (App Router, Turbopack) + TypeScript + Tailwind 4, déployé sur Verc
 
 | Étape | Code | Validation |
 |---|---|---|
-| 0 — Fondations | fait | **validée** (`npm run verify:etape-0`, 14/14 contre la vraie base) |
+| 0 — Fondations | fait | **validée** (`npm run verify:etape-0`, 18/18 contre la vraie base) |
 | 1 — Boucle verticale | fait | **validée** : aperçu WhatsApp sur mobile, et un tiers a répondu depuis son téléphone sans rien installer |
 | 2 — Compte & dashboard | fait | **reportée** — exige un SMTP maison, le plan gratuit Supabase ne permet pas de personnaliser les templates |
 | 3 — Shell PWA | fait | **validée** : installation, service worker, et `/c/*` jamais servi depuis le cache (compteur vivant sur téléphone) |
@@ -94,9 +94,11 @@ Les migrations sont dans `supabase/migrations/`, numérotées et à appliquer da
 
 Prérequis côté Supabase : activer « Anonymous sign-ins » (Authentication > Sign In / Providers), sans quoi `signInAnonymously()` échoue et aucun chiche ne peut être créé.
 
-Il y a **quatre** portes `security definer`, pas deux : `get_challenge_by_slug` et `submit_response` (§7) pour le répondant, plus `get_results_by_token` (migration 0004) pour l'écran de résultats hors session. Cette troisième n'est pas dans le plan — elle découle du §8 étape 5, que les policies RLS ne peuvent pas servir puisqu'elles exigent un `auth.uid()` justement absent dans ce cas.
+Il y a **cinq** portes `security definer`, pas deux : `get_challenge_by_slug` et `submit_response` (§7) pour le répondant, plus `get_results_by_token` (migration 0004) pour l'écran de résultats hors session. Cette troisième n'est pas dans le plan — elle découle du §8 étape 5, que les policies RLS ne peuvent pas servir puisqu'elles exigent un `auth.uid()` justement absent dans ce cas.
 
-La quatrième, `enregistrer_abonnement_push` (migration 0009), est la seule ouverte à `authenticated` et non à `anon`. Elle existe parce que `push_subscriptions.endpoint` est unique alors que la policy est en `using (user_id = auth.uid())` : quand l'identité anonyme change, le nouvel utilisateur retombe sur la ligne de l'ancien, invisible sous RLS, et l'`upsert` échoue en **42501** — vérifié contre la vraie base. Un `endpoint` identifie un appareil, pas une personne ; qui tient la session sur cet appareil reprend la ligne.
+La quatrième, `enregistrer_abonnement_push` (migration 0009), est ouverte à `authenticated` et non à `anon`. Elle existe parce que `push_subscriptions.endpoint` est unique alors que la policy est en `using (user_id = auth.uid())` : quand l'identité anonyme change, le nouvel utilisateur retombe sur la ligne de l'ancien, invisible sous RLS, et l'`upsert` échoue en **42501** — vérifié contre la vraie base. Un `endpoint` identifie un appareil, pas une personne ; qui tient la session sur cet appareil reprend la ligne.
+
+La cinquième, `stats_globales` (migration 0013), sert le tableau de bord de fondateur (`plan-stats.md`). Elle est ouverte à `authenticated` et révoquée sur `anon`, mais le grant ne suffit pas à la protéger : ce qu'elle renvoie est global, tous utilisateurs confondus, alors que toute session anonyme est `authenticated`. **Le contrôle d'accès est donc dans son corps** — un `raise exception 'acces_refuse'` si `auth.uid()` n'est pas dans la table `admins`. C'est le seul endroit possible : les grants ne connaissent pas la session de l'appelant. `verify:etape-0` teste les deux refus, la porte et le garde. Le tableau de bord ne se peuple qu'en insérant une ligne dans `admins` à la main, depuis le SQL editor ; aucune policy d'écriture n'existe sur cette table.
 
 ## Clore et supprimer — deux gestes, jamais un seul
 
@@ -106,7 +108,7 @@ La quatrième, `enregistrer_abonnement_push` (migration 0009), est la seule ouve
 
 **Supprimer tue le lien** (policy `delete`, migration 0011). Réservé au ménage : passé une vingtaine de chiches le tableau de bord n'est plus consultable.
 
-**Piège structurel : une écriture refusée par RLS ne lève aucune erreur.** Elle touche zéro ligne et rend un succès. Une policy manquante ou une ligne qui ne vous appartient pas se manifeste alors par un chiche qui disparaît de l'écran puis réapparaît au rechargement, sans trace ni message. D'où le `.select()` de contrôle sur chaque écriture de `src/lib/chiche.ts` (`garantirLigneTouchee`) — **le garder sur toute nouvelle écriture**. Corollaire côté test : on vérifie la survie de la ligne, jamais le retour de l'appel (c'est ce que fait la 15e vérification de `verify:etape-0`).
+**Piège structurel : une écriture refusée par RLS ne lève aucune erreur.** Elle touche zéro ligne et rend un succès. Une policy manquante ou une ligne qui ne vous appartient pas se manifeste alors par un chiche qui disparaît de l'écran puis réapparaît au rechargement, sans trace ni message. D'où le `.select()` de contrôle sur chaque écriture de `src/lib/chiche.ts` (`garantirLigneTouchee`) — **le garder sur toute nouvelle écriture**. Corollaire côté test : on vérifie la survie de la ligne, jamais le retour de l'appel (c'est ce que fait la vérification « un autre utilisateur authentifié ne peut pas supprimer ce chiche » de `verify:etape-0`).
 
 Côté interface, la confirmation est asymétrique et c'est délibéré : un chiche sans réponse est supprimé tout de suite avec une annulation de 5 s, un chiche avec réponses passe par un dialogue explicite puis part immédiatement. Confirmer systématiquement entraîne à valider sans lire ; et différer *après* une confirmation explicite est pire que ne rien différer, parce qu'on ferme l'app juste après et que le chiche reviendrait. La suppression différée est donc vidée au passage en arrière-plan et à la navigation — un `setTimeout` meurt avec l'onglet.
 

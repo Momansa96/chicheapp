@@ -33,6 +33,25 @@ export function ancienneté(instant: number, maintenant: number): string {
 }
 
 /**
+ * Une durée en secondes, telle qu'elle se lit sur le tableau de bord de
+ * fondateur — typiquement un délai médian jusqu'à la première réponse.
+ *
+ * Distincte d'`ancienneté` : celle-ci situe un instant dans le passé (« il y a
+ * 2 h »), celle-là mesure un écart entre deux instants (« 2 h »). Les mêmes
+ * seuils, mais pas la même phrase.
+ *
+ * Les bascules sont à 90 et non à 60 pour éviter les « 60 s » et « 60 min », que
+ * l'arrondi produit sans arrêt et qu'on relit deux fois.
+ */
+export function duree(secondes: number | null): string {
+  if (secondes === null) return "—";
+  if (secondes < 90) return `${Math.round(secondes)} s`;
+  if (secondes < 90 * 60) return `${Math.round(secondes / 60)} min`;
+  if (secondes < 36 * 3600) return `${Math.round(secondes / 3600)} h`;
+  return `${Math.round(secondes / 86_400)} j`;
+}
+
+/**
  * « Marie, Paul et Sofia sont chauds » — la preuve sociale du §7.
  * Au-delà de six prénoms la liste devient illisible sur mobile, on résume.
  */

@@ -116,6 +116,16 @@ check(
   leakRErr ? `erreur : ${leakRErr.message}` : `${leakR?.length ?? "?"} ligne(s)`,
 );
 
+// `admins` (migration 0013) porte une policy `select` pour `authenticated`,
+// restreinte à `user_id = auth.uid()`. Rien pour `anon` : la liste des comptes
+// qui peuvent lire les chiffres globaux n'a pas à être énumérable.
+const { data: leakA, error: leakAErr } = await anon.from("admins").select("*");
+check(
+  !leakAErr && Array.isArray(leakA) && leakA.length === 0,
+  "select * from admins en anonyme renvoie zéro ligne",
+  leakAErr ? `erreur : ${leakAErr.message}` : `${leakA?.length ?? "?"} ligne(s)`,
+);
+
 // La migration 0011 ouvre `delete` sur `challenges` — le premier verbe
 // destructif du schéma. Il vise `authenticated`, donc c'est un autre compte
 // connecté qui doit être testé, pas `anon` (qui n'a aucune policy).
@@ -219,6 +229,8 @@ const interdites = [
     { p_endpoint: `https://verif.chiche.invalid/${slug}`, p_p256dh: "x", p_auth: "y" },
   ],
   ["ip_demandeur", {}],
+  // Migration 0013. Elle renvoie les chiffres de tous les utilisateurs.
+  ["stats_globales", {}],
 ];
 
 for (const [fn, args] of interdites) {
@@ -236,6 +248,24 @@ for (const [fn, args] of interdites) {
         : "APPEL ACCEPTÉ AVEC LA CLÉ ANON — fuite",
   );
 }
+
+// --- Le garde de stats_globales (migration 0013) ----------------------------
+// La révocation ci-dessus ne protège que de `anon`. `authenticated` garde le
+// droit d'appel — il le faut, la fonction sert une session connectée — donc
+// c'est le `raise exception` de son corps qui fait le tri. Sans lui, n'importe
+// quelle session anonyme obtiendrait les chiffres globaux : volumes, taux
+// d'acceptation, délais de réponse de tous les utilisateurs.
+//
+// `owner` est authentifié (session anonyme = rôle `authenticated`) et n'est pas
+// dans `admins` : c'est exactement le cas à refuser.
+const { data: statsFuite, error: statsErr } = await owner.rpc("stats_globales");
+check(
+  !!statsErr && /acces_refuse/.test(statsErr.message),
+  "stats_globales refuse une session authentifiée non admin",
+  statsErr
+    ? statsErr.message
+    : `APPEL ACCEPTÉ SANS ÊTRE ADMIN — fuite : ${JSON.stringify(statsFuite)?.slice(0, 120)}`,
+);
 
 // --- Nettoyage --------------------------------------------------------------
 if (SERVICE) {
