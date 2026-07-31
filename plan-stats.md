@@ -66,8 +66,15 @@ réponse, délai médian jusqu'à la première réponse.
 - fin de vie : ouverts / clos à la main / expirés avec réponses / expirés à zéro ;
 - création par jour de semaine et par heure, **en `Europe/Paris`** — calculé en
   UTC, l'hypothèse « vendredi 17-20 h » est décalée de deux heures l'été ;
-- % de chiches **ayant reçu une réponse** dont l'initiateur a ouvert les
-  résultats (`seen_at`) — la mesure réelle de la boucle de notification.
+- % de chiches **ayant reçu une réponse** dont l'initiateur a lu les résultats
+  (`seen_at`) — la boucle de notification, mais **en plancher et non en
+  mesure** : `seen_at` n'est écrit que par `MarquerVu`, qui ne vit que sur
+  `/app/c/[slug]`. Une création lancée depuis la landing atterrit sur
+  `/r/[slug]?t=…`, hors session et sans service worker, où rien ne peut être
+  écrit — ces lectures-là ne seront jamais comptées. D'où le libellé « lus dans
+  l'app » et la note sous le chiffre : sans elles, une boucle en bonne santé
+  passerait pour cassée. Le combler demanderait une porte `security definer`
+  par `owner_token` ; à rouvrir quand il y aura un vrai usage à mesurer.
 
 Agrégats seuls : ni `title`, ni `slug`, ni `display_name`, ni `owner_id` ne
 sortent de la fonction. Cohérent avec le reste du produit, qui ne stocke déjà les

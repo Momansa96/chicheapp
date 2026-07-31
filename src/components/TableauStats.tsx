@@ -122,10 +122,23 @@ export function TableauStats({ stats }: { stats: Stats }) {
           />
           <Chiffre
             valeur={pourcent(tauxBoucle)}
-            libelle="résultats ouverts"
+            libelle="résultats lus dans l'app"
             detail={`${stats.boucle.ouverts} / ${stats.boucle.avec_reponse} chiches avec réponse`}
           />
         </div>
+        {/* Le libellé dit « dans l'app » et pas « ouverts » tout court, parce
+            que la mesure ne peut pas dire mieux : `seen_at` n'est écrit que par
+            `MarquerVu`, qui ne vit que sur `/app/c/[slug]`. Or une création
+            lancée depuis la landing atterrit sur `/r/[slug]?t=…`, hors session
+            et sans service worker — cet écran ne peut rien écrire. Sans cette
+            note, un plancher se lirait comme une mesure, et une boucle de
+            notification en bonne santé passerait pour cassée. */}
+        <p className="text-xs text-muted">
+          Un plancher, pas une mesure : seul l&apos;écran de détail de
+          l&apos;app enregistre la lecture. Les résultats consultés depuis le
+          lien <code>/r/…</code> — celui où atterrit une création faite depuis la
+          landing — ne sont pas comptés.
+        </p>
       </Section>
 
       <Section titre="Réponses par jour">

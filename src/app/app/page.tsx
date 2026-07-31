@@ -162,26 +162,28 @@ export default async function MesChiches() {
 
       <ListeChiches chiches={chiches} />
 
-      <div className="flex flex-col items-center gap-2">
+      <div className="flex flex-col items-center gap-3">
+        {/* Écran de fondateur, chiffres globaux : il n'a rien à faire sous les
+            yeux d'un utilisateur ordinaire. Cacher le lien n'est pas la
+            sécurité — celle-ci est dans le corps de `stats_globales()`
+            (migration 0013), qui refuse quiconque n'est pas dans `admins`.
+            Bouton et non lien texte : il était noyé sous la liste, au même
+            gris que « Mon compte », et se cherchait à chaque fois. */}
+        {admin && (
+          <Link
+            href="/app/stats"
+            className="rounded-full border border-pois-fort px-6 py-3 text-sm font-semibold text-pois-fort"
+          >
+            Statistiques
+          </Link>
+        )}
+
         <Link
           href="/app/compte"
           className="text-sm text-muted underline-offset-4 hover:underline"
         >
           {user.is_anonymous ? "Créer mon compte" : "Mon compte"}
         </Link>
-
-        {/* Écran de fondateur, chiffres globaux : il n'a rien à faire sous les
-            yeux d'un utilisateur ordinaire. Cacher le lien n'est pas la
-            sécurité — celle-ci est dans le corps de `stats_globales()`
-            (migration 0013), qui refuse quiconque n'est pas dans `admins`. */}
-        {admin && (
-          <Link
-            href="/app/stats"
-            className="text-sm text-muted underline-offset-4 hover:underline"
-          >
-            Statistiques
-          </Link>
-        )}
       </div>
     </main>
   );
